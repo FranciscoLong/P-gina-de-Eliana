@@ -54,7 +54,7 @@
     rel="stylesheet"
   >
 
-  <link rel="stylesheet" href="assets/styles.css?v=tipografia-20261111-2">
+  <link rel="stylesheet" href="assets/styles.css?v=accesibilidad-20261130-1">
   <script src="assets/hours.js?v=horario-20261110-4" defer></script>
   <script src="assets/notices-data.js?v=avisos-20261022-2" defer></script>
   <script src="assets/notices.js?v=avisos-20261022-1" defer></script>
@@ -344,11 +344,16 @@
 
   <header class="site-header">
     <nav class="container nav" aria-label="Navegación principal">
-      <a class="brand" href="#inicio" aria-label="Ir al inicio">
+      <!--
+        Sin aria-label: el lector de pantalla anuncia el texto visible
+        ("Eliana Isbarbo Gfeller, Escribana Pública"), que es lo que dice quien
+        maneja la compu con la voz. Por eso el logo va con alt vacío.
+      -->
+      <a class="brand" href="#inicio">
         <img
           class="brand-logo"
           src="assets/logo-isbarbo-gfeller.webp?v=logo-20260730"
-          alt="Logo de Eliana Isbarbo Gfeller"
+          alt=""
           width="52"
           height="52"
         >
@@ -1054,7 +1059,11 @@
 
             <div class="booking-actions">
               <p class="booking-status" id="bookingStatus" role="status" aria-live="polite"></p>
-              <!-- Lo que falta para confirmar; se achica a medida que se completa. -->
+              <!--
+                Lo que falta para confirmar; se achica a medida que se completa.
+                El botón lo lleva en aria-describedby: el lector lo lee junto
+                con "Confirmar turno" mientras el botón está gris.
+              -->
               <p class="booking-missing" id="bookingMissing"></p>
               <a
                 class="btn btn-outline booking-fallback"
@@ -1067,7 +1076,7 @@
               >
                 Agendar por WhatsApp
               </a>
-              <button class="btn btn-dark is-incomplete" id="bookingSubmit" type="submit" aria-disabled="true">Confirmar turno</button>
+              <button class="btn btn-dark is-incomplete" id="bookingSubmit" type="submit" aria-disabled="true" aria-describedby="bookingMissing">Confirmar turno</button>
             </div>
           </form>
         </div>
@@ -1160,7 +1169,7 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div class="footer-brand">
-        <h3>Eliana Isbarbo Gfeller</h3>
+        <h2>Eliana Isbarbo Gfeller</h2>
         <p class="footer-profession">Escribana Pública</p>
         <p>
           Atención notarial personalizada en Rosario y el departamento de
@@ -1177,7 +1186,7 @@
         visible. Los datos para buscadores viajan en el JSON-LD.
       -->
       <nav class="footer-nav" aria-label="Secciones del sitio">
-        <h3>Secciones</h3>
+        <h2>Secciones</h2>
         <ul>
           <li><a href="#inicio">Inicio</a></li>
           <li><a href="#eliana">Sobre mí</a></li>
@@ -1189,7 +1198,7 @@
       </nav>
 
       <div class="footer-hours">
-        <h3>Horarios</h3>
+        <h2>Horarios</h2>
         <p class="footer-hours-days">Lunes a viernes</p>
         <ul data-hours="list">
           <li>9:30 a 12:30 hs</li>
@@ -1208,7 +1217,7 @@
     href="https://wa.me/59891048471?text=Hola%20Eliana%2C%20quisiera%20hacerte%20una%20consulta%20notarial."
     target="_blank"
     rel="noopener noreferrer"
-    aria-label="Contactarme por WhatsApp"
+    aria-label="Escribinos por WhatsApp"
   >
     <svg class="icon-whatsapp" aria-hidden="true" focusable="false"><use href="#icon-whatsapp"></use></svg>
   </a>
