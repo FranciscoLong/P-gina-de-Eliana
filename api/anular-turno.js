@@ -57,7 +57,7 @@ function page(res, status, title, body) {
   <title>${escapeHtml(title)} | Eliana Isbarbo Gfeller</title>
   <link rel="icon" href="/assets/favicon.png" type="image/png">
   <link href="${FONTS_URL}" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/styles.css?v=tipografia-20261111-2">
+  <link rel="stylesheet" href="/assets/styles.css?v=accesibilidad-20261130-1">
   <style>
     .cancel-page { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--gray-100); }
     .cancel-card { width: min(100%, 520px); border-radius: var(--radius); background: var(--white); box-shadow: var(--shadow); }

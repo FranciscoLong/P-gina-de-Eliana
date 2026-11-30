@@ -1806,7 +1806,11 @@ details p {
   color: rgba(255, 255, 255, 0.76);
 }
 
-.site-footer h3 {
+/*
+  Los títulos del pie son h2 para que el lector de pantalla no los presente
+  como parte de "Opiniones", pero se ven del tamaño de un título de tarjeta.
+*/
+.site-footer h2 {
   margin-bottom: 10px;
   color: var(--white);
   font-size: var(--fs-card);
