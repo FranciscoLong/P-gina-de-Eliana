@@ -28,45 +28,62 @@ test("los tramos de la agenda no cambian aunque se toque SITE_HOURS", () => {
   assert.notEqual(SCHEDULES[0].windows, SITE_HOURS[0].windows);
 });
 
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
+test("el horario es de 9:00 a 12:30 y de 15:00 a 19:00, con margen entre turnos", () => {
+  // Hay un solo tramo y rige hacia atrás: cualquier fecha da este horario.
+  for (const ymd of ["2026-10-07", "2026-12-01", "2027-06-15"]) {
+    const period = periodFor(ymd);
+    assert.deepEqual(period.windows, [["09:00", "12:30"], ["15:00", "19:00"]], ymd);
+    assert.equal(period.withGap, true, ymd);
+  }
+});
+
+/*
+  Tramos de ejemplo: el horario de hoy tiene uno solo, pero el mecanismo
+  queda para el próximo cambio con fecha (un cierre, un horario de verano).
+*/
+const SAMPLE = [
+  { from: "2000-01-01", windows: [["09:00", "12:30"], ["15:00", "19:00"]], withGap: true },
+  { from: "2027-03-01", windows: [["15:00", "19:00"]], withGap: false }
+];
+
 test("cada tramo rige desde su día hasta que empieza el siguiente", () => {
-  const windows = (ymd) => periodFor(ymd).windows;
-  assert.deepEqual(windows("2026-11-01"), [["09:30", "12:30"], ["15:00", "19:00"]]);
-  assert.deepEqual(windows("2026-11-02"), [["15:00", "19:00"]]);
-  assert.deepEqual(windows("2026-11-23"), [["15:00", "19:00"]]);
-  assert.deepEqual(windows("2026-11-24"), [["09:30", "12:30"], ["15:00", "19:00"]]);
-  assert.deepEqual(windows("2026-12-01"), [["09:00", "12:30"], ["15:00", "19:00"]]);
+  assert.deepEqual(periodFor("2027-02-28", SAMPLE).windows, [["09:00", "12:30"], ["15:00", "19:00"]]);
+  assert.deepEqual(periodFor("2027-03-01", SAMPLE).windows, [["15:00", "19:00"]]);
+  assert.equal(periodFor("1999-12-31", SAMPLE), null);
 });
 
-test("los textos de la franja y de «Dónde encontrarnos» llevan «hs»", () => {
-  const usual = periodFor("2026-11-24");
-  assert.equal(sentence(usual, "topbar"), "Lunes a viernes de 9:30 a 12:30 hs y de 15:00 a 19:00 hs");
-  assert.equal(sentence(usual, "location"), "Lunes a viernes, de 9:30 a 12:30 hs y de 15:00 a 19:00 hs.");
-  assert.equal(sentence(periodFor("2026-11-10"), "topbar"), "Lunes a viernes de 15:00 a 19:00 hs");
-  assert.equal(rangeText("15:00", "19:00"), "15:00 a 19:00 hs");
-});
-
-test("desde el 1 de diciembre la mañana es solo con agenda y la tarde, atención normal", () => {
-  const december = periodFor("2026-12-01");
+test("la mañana es solo con agenda y la tarde, atención normal, con «hs»", () => {
+  const current = periodFor("2026-12-01");
   assert.equal(
-    sentence(december, "topbar"),
+    sentence(current, "topbar"),
     "Lunes a viernes de 9:00 a 12:30 hs (solo con agenda) y de 15:00 a 19:00 hs (atención normal)"
   );
   assert.equal(
-    sentence(december, "location"),
+    sentence(current, "location"),
     "Lunes a viernes, de 9:00 a 12:30 hs (solo con agenda) y de 15:00 a 19:00 hs (atención normal)."
   );
   assert.equal(rangeText("09:00", "12:30", "solo con agenda"), "9:00 a 12:30 hs (solo con agenda)");
-  assert.equal(periodFor("2026-11-24").notes, undefined);
+  // Un tramo sin aclaraciones no lleva paréntesis.
+  assert.equal(sentence(SAMPLE[1], "topbar"), "Lunes a viernes de 15:00 a 19:00 hs");
+  assert.equal(rangeText("15:00", "19:00"), "15:00 a 19:00 hs");
 });
 
-test("los datos para Google dicen cada tramo con su vigencia: desde diciembre abre a las 9:00", () => {
-  const specs = openingHours();
-  const december = specs.filter((spec) => spec.validFrom === "2026-12-01");
-  assert.deepEqual(december.map(({ opens, closes }) => [opens, closes]), [["09:00", "12:30"], ["15:00", "19:00"]]);
-  assert.ok(december.every((spec) => !("validThrough" in spec)));
-  const closure = specs.filter((spec) => spec.validFrom === "2026-11-02");
-  assert.deepEqual(closure.map(({ opens, closes, validThrough }) => [opens, closes, validThrough]), [["15:00", "19:00", "2026-11-23"]]);
-  assert.ok(specs.filter((spec) => !("validFrom" in spec)).every((spec) => spec.validThrough === "2026-11-01"));
+test("los datos para Google dan el horario sin vigencia mientras hay un solo tramo", () => {
+  assert.deepEqual(openingHours(), [
+    { "@type": "OpeningHoursSpecification", dayOfWeek: WEEKDAYS, opens: "09:00", closes: "12:30" },
+    { "@type": "OpeningHoursSpecification", dayOfWeek: WEEKDAYS, opens: "15:00", closes: "19:00" }
+  ]);
+});
+
+test("con varios tramos, los datos para Google dicen desde y hasta cuándo rige cada uno", () => {
+  const spec = (fields) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: WEEKDAYS, ...fields });
+  assert.deepEqual(openingHours(SAMPLE), [
+    spec({ opens: "09:00", closes: "12:30", validThrough: "2027-02-28" }),
+    spec({ opens: "15:00", closes: "19:00", validThrough: "2027-02-28" }),
+    spec({ opens: "15:00", closes: "19:00", validFrom: "2027-03-01" })
+  ]);
 });
 
 test("los datos estructurados de index.html son los de assets/hours.js", () => {

@@ -137,27 +137,28 @@ Eliana recibe un aviso.
 Reglas, centralizadas en `api/_lib/booking.js` (el horario, en `assets/hours.js`):
 
 - Lunes a viernes, en turnos de 45 minutos. El horario va por tramos de fechas
-  (`SITE_HOURS` en `assets/hours.js`; `booking.js` los lee de ahí):
-  - Hasta el 1 de noviembre de 2026: de 9:30 a 12:30 y de 15:00 a 19:00, con
-    los turnos seguidos.
-  - Del 2 al 23 de noviembre de 2026 el escritorio cierra por la mañana: solo
-    hay turnos de 15:00 a 19:00.
-  - Del 24 al 30 de noviembre de 2026 vuelve la mañana de 9:30 a 12:30.
-  - Desde el 1 de diciembre de 2026: de 9:00 a 12:30 y de 15:00 a 19:00, con
-    **10 minutos de margen** entre turno y turno por si alguno se alarga. Quedan
-    a las 9:00, 9:55, 10:50 y 11:45, y a las 15:00, 15:55, 16:50 y 17:45. Para
-    cambiar el margen, cargá `BOOKING_GAP_MINUTES` en Vercel (por ejemplo,
-    `15`; con `0` los turnos van seguidos) y volvé a desplegar.
+  (`SITE_HOURS` en `assets/hours.js`; `booking.js` los lee de ahí). Desde el
+  1 de diciembre de 2026 hay uno solo:
+  - De 9:00 a 12:30 y de 15:00 a 19:00, con **10 minutos de margen** entre
+    turno y turno por si alguno se alarga. Quedan a las 9:00, 9:55, 10:50 y
+    11:45, y a las 15:00, 15:55, 16:50 y 17:45. Para cambiar el margen, cargá
+    `BOOKING_GAP_MINUTES` en Vercel (por ejemplo, `15`; con `0` los turnos van
+    seguidos) y volvé a desplegar.
+  - Los tramos anteriores (9:30 a 12:30 hasta el 30 de noviembre, y las
+    mañanas cerradas del 2 al 23 de noviembre) se borraron al pasar. Para un
+    cambio con fecha (un cierre, otro horario), se agrega un tramo con su
+    `from` y, cuando pasa, se borra el que quedó viejo.
   - **El horario se cambia en un solo lugar: `assets/hours.js`
     (`SITE_HOURS`).** De ahí salen los turnos de la agenda
     (`api/_lib/booking.js` lo lee), el horario de la página (la franja de
     arriba, «Dónde encontrarme» y el pie, según la fecha de Uruguay) y el de
-    los datos para Google. Estos van escritos fijos en `index.html`, con la
-    vigencia de cada tramo, para que los lea cualquier buscador: si no
+    los datos para Google. Estos van escritos fijos en `index.html` (con la
+    vigencia de cada tramo cuando hay más de uno), para que los lea cualquier
+    buscador: si no
     coinciden con `hours.js`, `node --test` falla y muestra el bloque correcto
     para pegar. Ahí también van
-    las aclaraciones de cada franja (desde el 1 de diciembre, «solo con
-    agenda» a la mañana y «atención normal» a la tarde). Después de editarlo,
+    las aclaraciones de cada franja («solo con agenda» a la mañana y
+    «atención normal» a la tarde). Después de editarlo,
     renovar el `?v=` de `hours.js` en `index.html`. El horario escrito en
     `index.html` queda sólo para quien no tiene JavaScript.
 - Hasta 45 días hacia adelante.
