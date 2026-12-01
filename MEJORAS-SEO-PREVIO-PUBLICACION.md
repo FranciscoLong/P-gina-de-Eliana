@@ -18,12 +18,14 @@ Estas decisiones son parte del criterio del proyecto y no deben reinterpretarse
 como errores SEO:
 
 1. **El sitio oficial es la fuente correcta para horarios y datos de contacto.**
-   El horario oficial es de lunes a viernes, de 9:30 a 12:30 y de 15:00 a
-   19:00. Si un directorio externo informa otra cosa, debe actualizarse el
+   Desde el 1 de diciembre de 2026, el horario oficial es de lunes a
+   viernes, de 9:00 a 12:30 (solo con agenda) y de 15:00 a 19:00. Si un
+   directorio externo informa otra cosa, debe actualizarse el
    directorio; no debe cambiarse el sitio para coincidir con información
    incorrecta.
 2. **El Perfil de Empresa de Google ya muestra el horario oficial correcto.**
-   Coincide con el sitio: lunes a viernes, de 9:30 a 12:30 y de 15:00 a 19:00.
+   Coincide con el sitio: lunes a viernes, de 9:00 a 12:30 y de 15:00 a 19:00
+   (actualizado el 2026-12-01).
    No corresponde modificar ese horario en Google; deben corregirse los otros
    directorios que publican información diferente.
 3. **Las preguntas frecuentes se mantienen.** Representan dudas reales de las
@@ -132,7 +134,8 @@ Datos que deben utilizar Google y los directorios:
 - Dirección: Sarandí 294 esquina 18 de Julio, Rosario, Colonia, Uruguay.
 - Teléfono y WhatsApp: +598 91 048 471.
 - Correo: esc.isbarbo@gmail.com.
-- Horario: lunes a viernes, de 9:30 a 12:30 y de 15:00 a 19:00.
+- Horario: lunes a viernes, de 9:00 a 12:30 (solo con agenda) y de 15:00 a
+  19:00.
 
 Acciones:
 

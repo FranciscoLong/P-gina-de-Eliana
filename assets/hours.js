@@ -14,8 +14,8 @@
   de hours.js en index.html.
   El horario escrito en index.html queda sólo para quien no tiene JavaScript.
   notes son las aclaraciones de cada franja, en el mismo orden que windows,
-  entre paréntesis donde aparece el horario: desde el 1 de diciembre de 2026,
-  «(solo con agenda)» a la mañana y «(atención normal)» a la tarde.
+  entre paréntesis donde aparece el horario: «(solo con agenda)» a la mañana
+  y «(atención normal)» a la tarde.
 */
 (function initializeHours(root, factory) {
   const hours = factory();
@@ -44,14 +44,15 @@
   });
 })(this, function hoursFactory() {
   const TIME_ZONE = "America/Montevideo";
-  // Pasado el 30 de noviembre de 2026, los tres primeros tramos se pueden borrar.
+  /*
+    Rige desde el 1 de diciembre de 2026. Los tramos anteriores (9:30 a 12:30
+    y el cierre de las mañanas de noviembre) se borraron al pasar. Para un
+    cambio con fecha, agregar un tramo con su from; el primero va con
+    "2000-01-01" para que rija hacia atrás.
+  */
   const SITE_HOURS = [
-    { from: "2000-01-01", windows: [["09:30", "12:30"], ["15:00", "19:00"]], withGap: false },
-    // Del 2 al 23 de noviembre de 2026 el escritorio cierra por la mañana.
-    { from: "2026-11-02", windows: [["15:00", "19:00"]], withGap: false },
-    { from: "2026-11-24", windows: [["09:30", "12:30"], ["15:00", "19:00"]], withGap: false },
     {
-      from: "2026-12-01",
+      from: "2000-01-01",
       windows: [["09:00", "12:30"], ["15:00", "19:00"]],
       withGap: true,
       notes: ["solo con agenda", "atención normal"]
@@ -66,14 +67,14 @@
     return periods.findLast((period) => period.from <= ymd) ?? null;
   }
 
-  // "09:30" se escribe "9:30", como en el resto de la página.
+  // "09:00" se escribe "9:00", como en el resto de la página.
   const clock = (hhmm) => hhmm.replace(/^0/, "");
   // Los horarios llevan «hs», como en los avisos.
   const rangeText = (from, to, note) =>
     `${clock(from)} a ${clock(to)} hs${note ? ` (${note})` : ""}`;
 
-  // "topbar": «Lunes a viernes de 9:30 a 12:30 hs y de 15:00 a 19:00 hs».
-  // "location": «Lunes a viernes, de 9:30 a 12:30 hs y de 15:00 a 19:00 hs.»
+  // "topbar": «Lunes a viernes de 9:00 a 12:30 hs (solo con agenda) y de 15:00 a 19:00 hs (atención normal)».
+  // "location": lo mismo con coma después de «viernes» y punto final.
   function sentence({ windows, notes = [] }, place) {
     const ranges = windows
       .map(([from, to], index) => `de ${rangeText(from, to, notes[index])}`)

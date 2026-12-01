@@ -7,7 +7,7 @@ const { bookableDays, readRules } = require("../api/_lib/booking");
 /*
   Reloj congelado: un lunes a las 8:00 de Montevideo, antes de que abra la
   agenda. Con 24 horas de anticipación el primer día con turnos es el martes,
-  entero desde las 9:30. Así las pruebas y los handlers ven siempre la misma
+  entero desde las 9:00. Así las pruebas y los handlers ven siempre la misma
   hora: con el reloj real fallaban según el momento en que se corrían.
 */
 const MONDAY_8AM = Date.parse("2026-10-12T08:00:00-03:00");
