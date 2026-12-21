@@ -1149,17 +1149,28 @@ body.modal-open {
 }
 
 .booking-form label {
-  display: grid;
-  gap: 6px;
   color: var(--green-950);
   font-size: var(--fs-small);
   font-weight: 700;
 }
 
-/* Cada campo agrupa su etiqueta, el control y el aviso de error. */
+/*
+  Asterisco de los campos obligatorios. Es solo para la vista: los campos
+  llevan required y el lector de pantalla ya dice "obligatorio".
+*/
+.field-required {
+  color: var(--red-700);
+  font-weight: 700;
+}
+
+/*
+  Cada campo agrupa su etiqueta, el control y el aviso de error. Arriba de
+  todo: si el campo de al lado crece con un aviso, este no se estira.
+*/
 .booking-field {
   min-width: 0;
   display: grid;
+  align-content: start;
   gap: 6px;
 }
 
@@ -1172,6 +1183,40 @@ body.modal-open {
   font-size: var(--fs-small);
   font-weight: 700;
   line-height: 1.4;
+}
+
+/* "¿Quisiste decir nombre@gmail.com?" debajo del correo, con el botón para corregirlo. */
+.email-suggestion {
+  color: var(--gray-700);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+
+.email-suggestion:empty {
+  display: none;
+}
+
+.email-suggestion strong {
+  color: var(--green-950);
+  overflow-wrap: anywhere;
+}
+
+.email-suggestion-fix {
+  min-height: 24px;
+  margin-left: 2px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--green-800);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.email-suggestion-fix:hover {
+  color: var(--green-950);
 }
 
 .booking-form [aria-invalid="true"],
@@ -1506,9 +1551,10 @@ body.modal-open {
 }
 
 /*
-  En el celular la ruedita va angosta y centrada, un poco más alta, y los
-  textos van abajo. Los costados libres sirven para deslizar el formulario
-  sin cambiar la hora.
+  En el celular la ruedita va angosta y centrada, un poco más alta, con la
+  ayuda arriba. Los costados libres sirven para deslizar el formulario sin
+  cambiar la hora. "Elegiste el …" no va acá sino arriba de "Confirmar
+  turno" (.booking-picked): repetido quedaba mal.
 */
 @media (max-width: 599px) {
   .booking-time {
@@ -1532,6 +1578,14 @@ body.modal-open {
 
   .booking-time-help {
     order: -1;
+  }
+
+  .booking-choice {
+    display: none;
+  }
+
+  .booking-picked:not(:empty) {
+    display: block;
   }
 }
 
@@ -1598,15 +1652,13 @@ body.modal-open {
   line-height: 1.45;
 }
 
-/* La hora elegida arriba del botón va solo en el celular: en la compu ya se lee al lado de la ruedita. */
+/*
+  La hora elegida arriba del botón va solo en el celular (se muestra junto
+  con la ruedita, en su @media). En semibold: Inter 600, cargada en index.html.
+*/
 .booking-picked {
   display: none;
-}
-
-@media (max-width: 599px) {
-  .booking-picked:not(:empty) {
-    display: block;
-  }
+  font-weight: 600;
 }
 
 .booking-status.is-error {

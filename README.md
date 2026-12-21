@@ -26,6 +26,7 @@ sin dependencias).
 │   ├── main.js                      Navegación, reserva, contacto y copia de dirección
 │   ├── service-messages.js          Mensajes contextuales por trámite
 │   ├── hours.js                     Horario por fechas: agenda, página y datos para Google
+│   ├── fields.js                    Reglas y avisos de nombre, correo y teléfono: página y servidor
 │   └── imágenes y favicons
 ├── api/                             Funciones de Vercel de la agenda
 │   ├── booking-config.js            Si la agenda y el formulario están prendidos, y la clave de Turnstile
@@ -40,6 +41,7 @@ sin dependencias).
 │       ├── reservations.js          Creación y anulación del turno sin duplicados
 │       ├── booking-emails.js        Correos de confirmación y aviso
 │       ├── contact.js               Validación y correo de las consultas
+│       ├── email-domain.js          Revisa que exista lo que va después de la @ del correo
 │       └── client-calendar.js       Enlace de Google Calendar y archivo .ics
 ├── tests/                           Pruebas unitarias (Google y correo simulados)
 ├── carteles/                        QR de /reservar, carteles e imagen para WhatsApp (no se publica)
@@ -111,6 +113,31 @@ encuentren. Las consultas por correo llegan por un formulario:
   depende de la agenda**: sigue andando aunque `BOOKING_ENABLED` esté apagado.
   Para apagarlo, `CONTACT_FORM_ENABLED=false` en Vercel; sin las claves, la
   página no muestra la opción.
+
+### Nombre, correo y teléfono
+
+Las reglas y los avisos están en un solo archivo, `assets/fields.js`, que usan
+los dos formularios (agenda y consulta) en la página y en el servidor. Si se
+cambia una regla o un aviso, se cambia ahí y se renueva su `?v=` en
+`index.html`. Los largos máximos (`LIMITS`) también van como `maxlength` en
+`index.html`; una prueba avisa si no coinciden.
+
+- **Nombre:** al menos dos letras.
+- **Correo:** es permisivo con lo que va antes de la @ (acepta `_`, `-`, `/`,
+  `+`, `ñ`…). Frena solo lo que ningún correo puede llevar: espacios, otra @,
+  `< > ( ) [ ] \ , ; :`, comillas, o un punto al principio, al final o dos
+  seguidos. Después de la @ pide partes separadas por puntos y una
+  terminación de 2 letras o más (`.com`, `.uy`).
+- **El servidor revisa además que exista lo que va después de la @**
+  (`api/_lib/email-domain.js`, preguntándole al DNS): frena `asdf@asdf.asdf`
+  o `nombre@gmail.con`. Si el DNS no contesta, el correo se acepta. Que la
+  casilla exista no se puede saber sin mandarle un código a la persona.
+- **Sugerencia:** si el correo parece tener un error de tipeo en un correo
+  común (`gmial.com`, `gmail.con`, `hotmial.com`, Gmail con otra terminación,
+  tildes en Gmail o Hotmail), debajo del campo aparece «¿Quisiste decir
+  nombre@gmail.com?» con un botón «Sí, corregir». No frena el envío.
+- **Teléfono** (solo en la agenda): números, espacios, `+`, guiones, puntos y
+  paréntesis, con entre 8 y 15 números. Admite números de otros países.
 
 ## Agenda en línea
 

@@ -32,6 +32,20 @@ globalThis.fetch = async (url, init = {}) => {
   return jsonResponse(404, {});
 };
 
+/*
+  El DNS también es falso: todo dominio recibe correo salvo los de
+  dns.noMail (no existen); dns.down simula que el DNS no contesta.
+*/
+const emailDomain = require("../api/_lib/email-domain");
+const dns = { lookups: [], noMail: new Set(), down: false };
+emailDomain.resolver.resolveMx = async (domain) => {
+  dns.lookups.push(domain);
+  if (dns.down) throw Object.assign(new Error("timeout"), { code: "ETIMEOUT" });
+  if (dns.noMail.has(domain)) throw Object.assign(new Error("not found"), { code: "ENOTFOUND" });
+  return [{ exchange: `mx.${domain}`, priority: 10 }];
+};
+
+const { MESSAGES } = require("../assets/fields.js");
 const consultas = require("../api/consultas");
 const bookingConfig = require("../api/booking-config");
 
@@ -73,6 +87,7 @@ test.beforeEach(() => {
   }
   Object.assign(process.env, BASE_ENV);
   Object.assign(network, { requests: [], turnstileAction: "consulta", turnstile: true, resendStatus: 200 });
+  Object.assign(dns, { lookups: [], noMail: new Set(), down: false });
 });
 
 test("la consulta le llega a Eliana con «Responder a» = el correo de la persona", async () => {
@@ -128,6 +143,22 @@ test("sin Turnstile válido, o con un token de la agenda, no se manda nada", asy
   network.turnstileAction = "booking";
   assert.equal((await call(consultas, { body: contactBody() })).status, 403);
   assert.equal(sentEmails().length, 0);
+  assert.deepEqual(dns.lookups, []);
+});
+
+test("un correo cuyo dominio no existe no manda la consulta", async () => {
+  dns.noMail.add("asdf.asdf");
+  const response = await call(consultas, { body: contactBody({ email: "asdf@asdf.asdf" }) });
+  assert.equal(response.status, 400);
+  assert.deepEqual(response.body.fields, { email: MESSAGES.emailNoDomain });
+  assert.equal(sentEmails().length, 0);
+});
+
+test("si el DNS no contesta, la consulta se manda igual", async () => {
+  dns.down = true;
+  const response = await call(consultas, { body: contactBody() });
+  assert.equal(response.status, 201);
+  assert.equal(sentEmails().length, 1);
 });
 
 test("rechaza pedidos desde otro origen y métodos que no son POST", async () => {

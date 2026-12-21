@@ -13,9 +13,10 @@
 
 const { DEFAULT_SERVICE, SERVICES, cleanText } = require("./booking");
 const { officeInbox } = require("./booking-emails");
+// Nombre y correo: las mismas reglas y avisos que la agenda y la página.
+const SiteFields = require("../../assets/fields.js");
 
-const CONTACT_LIMITS = Object.freeze({ name: 120, email: 254, message: 2000 });
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CONTACT_LIMITS = Object.freeze({ name: SiteFields.LIMITS.name, email: SiteFields.LIMITS.email, message: 2000 });
 
 function validateContact(input) {
   const value = input && typeof input === "object" ? input : {};
@@ -28,8 +29,7 @@ function validateContact(input) {
 
   // El trámite es opcional: vacío vale; si viene, tiene que ser uno de la lista.
   if (service && !SERVICES.includes(service)) errors.service = "Elegí un trámite de la lista.";
-  if (name.length < 2) errors.name = "Escribí tu nombre y apellido.";
-  if (!EMAIL_PATTERN.test(email)) errors.email = "Revisá el correo, parece incompleto (por ejemplo, nombre@gmail.com).";
+  Object.assign(errors, SiteFields.fieldErrors({ name, email }));
   if (!message) errors.message = "Escribí tu consulta.";
   else if (message.length > CONTACT_LIMITS.message) {
     errors.message = `La consulta no puede superar los ${CONTACT_LIMITS.message} caracteres.`;
