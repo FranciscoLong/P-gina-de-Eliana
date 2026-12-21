@@ -189,10 +189,12 @@ Reglas, centralizadas en `api/_lib/booking.js` (el horario, en `assets/hours.js`
 Dos personas no pueden tomar el mismo horario: cada turno usa un id de evento
 fijo por hora y Google rechaza el segundo. Como cada uno elige la hora, dos
 turnos distintos también pueden pisarse (9:40 y 9:45): después de crear el
-turno se revisa si quedó otro de la página a menos del margen y, si lo hay,
-queda el que Google creó primero y el otro recibe "Ese horario acaba de
-ocuparse". Si un envío se reintenta, se reconoce y no se duplica. Si Eliana
-borra o mueve un turno, el horario vuelve a quedar libre.
+turno, y en cada reintento, se revisa si quedó otro de la página a menos del
+margen. Si el otro llegó antes, o en el mismo segundo (Google guarda la hora
+de creación al segundo), este se borra y la persona recibe "Ese horario acaba
+de ocuparse": nunca quedan los dos. Si Google no responde a esa revisión, el
+turno queda confirmado. Si un envío se reintenta, se reconoce y no se
+duplica. Si Eliana borra o mueve un turno, el horario vuelve a quedar libre.
 
 ### Enlace para carteles: `/reservar`
 

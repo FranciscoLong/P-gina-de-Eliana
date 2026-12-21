@@ -28,18 +28,23 @@ function booking(key = "clave-de-prueba-0001", slot = SLOT) {
   Calendario en memoria que imita a Google: el id de un evento borrado sigue
   ocupado, freeBusy ignora los cancelados, los de todo el día y los marcados
   como disponibles, una inserción con id repetido da 409 y cada evento nuevo
-  lleva la hora en que se creó (una por milisegundo, en orden).
+  lleva la hora en que se creó, al segundo como en Google (uno por evento, en
+  orden). sameSecond crea todos en el mismo segundo; staleFreeBusy hace que
+  freeBusy no vea los turnos nuevos, como cuando dos personas consultan antes
+  de que exista ninguno.
 */
-function fakeCalendar({ events = [], extraBusy = [] } = {}) {
+function fakeCalendar({ events = [], extraBusy = [], sameSecond = false, staleFreeBusy = false } = {}) {
   const store = new Map(events.map((event) => [event.id, event]));
   const calls = { inserts: 0, deletes: 0 };
   let clock = Date.parse("2026-10-05T10:00:00Z");
+  const initial = new Set(store.keys());
 
   return {
     store,
     calls,
     async busyIntervals() {
       const own = [...store.values()]
+        .filter((event) => !staleFreeBusy || initial.has(event.id))
         .filter((event) => event.status !== "cancelled" && event.start.dateTime && event.transparency !== "transparent")
         .map((event) => ({ start: event.start.dateTime, end: event.end.dateTime }));
       return own.concat(extraBusy);
@@ -52,7 +57,7 @@ function fakeCalendar({ events = [], extraBusy = [] } = {}) {
       if (store.has(event.id)) {
         throw Object.assign(new Error("duplicate"), { status: 409 });
       }
-      clock += 1;
+      if (!sameSecond) clock += 1000;
       const created = {
         ...event,
         status: "confirmed",
@@ -142,6 +147,72 @@ test("dos personas que eligen casi a la vez horas que se pisan dejan un solo tur
   assert.ok(results[1].reason instanceof SlotTakenError);
   assert.deepEqual(active(calendar).map((event) => event.id), ["turno202610070930v0"]);
   assert.equal(calendar.calls.deletes, 1);
+});
+
+test("dos turnos creados en el mismo segundo: el que revisa último cede, aunque su id sea menor", async () => {
+  // A (9:45) revisa antes de que exista B (9:40) y se queda; B ve a A con la misma hora de creación.
+  const calendar = fakeCalendar({ sameSecond: true, staleFreeBusy: true });
+  await reserve(calendar, "primera-persona-0001", {
+    slot: { start: "2026-10-07T09:45:00-03:00", end: "2026-10-07T10:30:00-03:00" }
+  });
+  await assert.rejects(reserve(calendar, "segunda-persona-0002", {
+    slot: { start: "2026-10-07T09:40:00-03:00", end: "2026-10-07T10:25:00-03:00" }
+  }), SlotTakenError);
+  assert.deepEqual(active(calendar).map((event) => event.id), ["turno202610070945v0"]);
+});
+
+test("si los dos se ven en el mismo segundo ceden los dos: nunca quedan dos turnos que se pisan", async () => {
+  const calendar = fakeCalendar({ sameSecond: true });
+  const results = await Promise.allSettled([
+    reserve(calendar, "primera-persona-0001"),
+    reserve(calendar, "segunda-persona-0002", {
+      slot: { start: "2026-10-07T09:35:00-03:00", end: "2026-10-07T10:20:00-03:00" }
+    })
+  ]);
+  assert.ok(results.every((result) => result.reason instanceof SlotTakenError));
+  assert.equal(active(calendar).length, 0);
+});
+
+test("si Google no responde a la revisión después de crear, el turno queda confirmado", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const calendar = fakeCalendar();
+  const list = calendar.listEvents;
+  let lists = 0;
+  // La primera consulta (antes de crear) anda; la de después falla.
+  calendar.listEvents = async (...args) => {
+    lists += 1;
+    if (lists > 1) throw Object.assign(new Error("timeout"), { status: 503 });
+    return list(...args);
+  };
+  const { created } = await reserve(calendar);
+  assert.equal(created, true);
+  assert.equal(active(calendar).length, 1);
+});
+
+test("un reintento de un turno que perdió la carrera no lo confirma: lo borra", async () => {
+  // El envío de B se cortó después de crear el turno y antes de revisar; A ya tenía las 9:30.
+  const web = (id, start, end, key, created) => ({
+    id,
+    status: "confirmed",
+    created,
+    start: { dateTime: start },
+    end: { dateTime: end },
+    extendedProperties: { private: { source: "web", bookingKey: key } }
+  });
+  const calendar = fakeCalendar({
+    events: [
+      web("turno202610070930v0", SLOT.start, SLOT.end, "primera-persona-0001", "2026-10-05T09:00:00.000Z"),
+      web("turno202610070935v0", "2026-10-07T09:35:00-03:00", "2026-10-07T10:20:00-03:00", "segunda-persona-0002", "2026-10-05T09:00:01.000Z")
+    ]
+  });
+  await assert.rejects(reserve(calendar, "segunda-persona-0002", {
+    slot: { start: "2026-10-07T09:35:00-03:00", end: "2026-10-07T10:20:00-03:00" }
+  }), SlotTakenError);
+  assert.deepEqual(active(calendar).map((event) => event.id), ["turno202610070930v0"]);
+
+  // El reintento de A, en cambio, se reconoce y queda.
+  const retry = await reserve(calendar, "primera-persona-0001");
+  assert.equal(retry.created, false);
 });
 
 test("dos turnos a menos del margen también se separan, y a 10 minutos justos quedan los dos", async () => {
