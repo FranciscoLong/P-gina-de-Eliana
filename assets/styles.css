@@ -1156,6 +1156,20 @@ body.modal-open {
   font-weight: 700;
 }
 
+/* Las etiquetas de un campo son solo texto: así el asterisco queda en la misma línea. */
+.booking-form label[for] {
+  display: block;
+}
+
+/*
+  Asterisco de los campos obligatorios. Es solo para la vista: los campos
+  llevan required y el lector de pantalla ya dice "obligatorio".
+*/
+.field-required {
+  color: var(--red-700);
+  font-weight: 700;
+}
+
 /*
   Cada campo agrupa su etiqueta, el control y el aviso de error. Arriba de
   todo: si el campo de al lado crece con un aviso, este no se estira.

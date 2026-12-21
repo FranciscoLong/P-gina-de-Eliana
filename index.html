@@ -54,7 +54,7 @@
     rel="stylesheet"
   >
 
-  <link rel="stylesheet" href="assets/styles.css?v=validacion-20261221-1">
+  <link rel="stylesheet" href="assets/styles.css?v=validacion-20261221-2">
   <script src="assets/hours.js?v=horario-20261201-1" defer></script>
   <script src="assets/notices-data.js?v=avisos-20261201-1" defer></script>
   <script src="assets/notices.js?v=avisos-20261022-1" defer></script>
@@ -1000,29 +1000,29 @@
                   Las opciones se arman desde las tarjetas de Servicios.
                 -->
                 <div class="booking-field booking-wide" id="bookingServiceField" hidden>
-                  <label for="bookingService">Motivo de la consulta</label>
+                  <label for="bookingService">Motivo de la consulta <span class="field-required" aria-hidden="true">*</span></label>
                   <select id="bookingService" name="service" required disabled aria-describedby="bookingServiceError">
                     <option value="">Seleccioná uno</option>
                   </select>
                   <p class="booking-field-error" id="bookingServiceError" hidden></p>
                 </div>
                 <div class="booking-field">
-                  <label for="bookingName">Nombre y apellido</label>
+                  <label for="bookingName">Nombre y apellido <span class="field-required" aria-hidden="true">*</span></label>
                   <input id="bookingName" name="name" autocomplete="name" autocapitalize="words" maxlength="120" required aria-describedby="bookingNameError">
                   <p class="booking-field-error" id="bookingNameError" hidden></p>
                 </div>
                 <div class="booking-field">
-                  <label for="bookingPhone">Teléfono</label>
+                  <label for="bookingPhone">Teléfono <span class="field-required" aria-hidden="true">*</span></label>
                   <input id="bookingPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" required aria-describedby="bookingPhoneError">
                   <p class="booking-field-error" id="bookingPhoneError" hidden></p>
                 </div>
                 <div class="booking-field booking-wide">
-                  <label for="bookingEmail">Correo electrónico</label>
+                  <label for="bookingEmail">Correo electrónico <span class="field-required" aria-hidden="true">*</span></label>
                   <input id="bookingEmail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="254" required aria-describedby="bookingEmailError">
                   <p class="booking-field-error" id="bookingEmailError" hidden></p>
                 </div>
                 <div class="booking-field booking-wide">
-                  <label for="bookingDetails">Contanos brevemente qué necesitás consultar</label>
+                  <label for="bookingDetails">Contanos brevemente qué necesitás consultar <span class="field-required" aria-hidden="true">*</span></label>
                   <textarea id="bookingDetails" name="details" maxlength="400" rows="3" required aria-describedby="bookingSensitive bookingDetailsError"></textarea>
                   <p class="booking-field-error" id="bookingDetailsError" hidden></p>
                 </div>
@@ -1034,7 +1034,7 @@
               <div class="booking-field">
                 <label class="booking-consent">
                   <input name="consent" type="checkbox" required aria-describedby="bookingConsentError">
-                  Consiento que estos datos se usen solo para coordinar esta consulta.
+                  <span>Consiento que estos datos se usen solo para coordinar esta consulta. <span class="field-required" aria-hidden="true">*</span></span>
                 </label>
                 <p class="booking-field-error" id="bookingConsentError" hidden></p>
               </div>
@@ -1094,12 +1094,12 @@
             <div class="booking-form-body">
               <div class="booking-contact-fields">
                 <div class="booking-field">
-                  <label for="consultaName">Nombre y apellido</label>
+                  <label for="consultaName">Nombre y apellido <span class="field-required" aria-hidden="true">*</span></label>
                   <input id="consultaName" name="name" autocomplete="name" autocapitalize="words" maxlength="120" required aria-describedby="consultaNameError">
                   <p class="booking-field-error" id="consultaNameError" hidden></p>
                 </div>
                 <div class="booking-field">
-                  <label for="consultaEmail">Tu correo electrónico</label>
+                  <label for="consultaEmail">Tu correo electrónico <span class="field-required" aria-hidden="true">*</span></label>
                   <input id="consultaEmail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="254" required aria-describedby="consultaEmailError">
                   <p class="booking-field-error" id="consultaEmailError" hidden></p>
                 </div>
@@ -1110,7 +1110,7 @@
                   </select>
                 </div>
                 <div class="booking-field booking-wide">
-                  <label for="consultaMessage">Tu consulta</label>
+                  <label for="consultaMessage">Tu consulta <span class="field-required" aria-hidden="true">*</span></label>
                   <textarea id="consultaMessage" name="message" maxlength="2000" rows="7" required aria-describedby="consultaCounter consultaSensitive consultaMessageError"></textarea>
                   <p class="consulta-counter" id="consultaCounter">0 / 2000</p>
                   <p class="booking-field-error" id="consultaMessageError" hidden></p>
@@ -1123,7 +1123,7 @@
               <div class="booking-field">
                 <label class="booking-consent">
                   <input name="consent" type="checkbox" required aria-describedby="consultaConsentError">
-                  Consiento que estos datos se usen solo para coordinar esta consulta.
+                  <span>Consiento que estos datos se usen solo para coordinar esta consulta. <span class="field-required" aria-hidden="true">*</span></span>
                 </label>
                 <p class="booking-field-error" id="consultaConsentError" hidden></p>
               </div>
