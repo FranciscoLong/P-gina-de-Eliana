@@ -8,13 +8,14 @@ const {
   SERVICES,
   bookableDays,
   findBookableSlot,
+  isFree,
   overlaps,
   readRules,
   slotsForDate,
   validateBooking
 } = require("../api/_lib/booking");
 
-const RULES = { durationMinutes: 45, minNoticeHours: 24, gapMinutes: 10 };
+const RULES = { durationMinutes: 45, minNoticeDays: 1, gapMinutes: 10, stepMinutes: 5 };
 // Lunes 7 de diciembre de 2026, 10:00 en Montevideo.
 const NOW = new Date("2026-12-07T10:00:00-03:00");
 
@@ -32,28 +33,53 @@ function validInput(overrides = {}) {
   };
 }
 
-test("la grilla arranca al abrir cada franja, deja un margen entre turnos y no invade la pausa", () => {
-  const slots = slotsForDate("2026-12-09", RULES);
-  assert.deepEqual(
-    slots.map((slot) => `${slot.start.slice(11, 16)}-${slot.end.slice(11, 16)}`),
-    [
-      "09:00-09:45", "09:55-10:40", "10:50-11:35", "11:45-12:30",
-      "15:00-15:45", "15:55-16:40", "16:50-17:35", "17:45-18:30"
-    ]
-  );
+const hhmm = (slots) => slots.map((slot) => slot.start.slice(11, 16));
+
+test("se puede elegir cada 5 minutos y el turno termina antes del cierre de cada franja", () => {
+  const starts = hhmm(slotsForDate("2026-12-09", RULES));
+  assert.deepEqual(starts.slice(0, 4), ["09:00", "09:05", "09:10", "09:15"]);
+  assert.ok(starts.includes("09:40"));
+  // 11:45 + 45 minutos = 12:30, el cierre; 11:50 ya no entra.
+  assert.equal(starts[starts.indexOf("11:45") + 1], "15:00");
+  assert.equal(starts.at(-1), "18:15");
+  assert.equal(starts.length, 34 + 40);
+  assert.equal(findBookableSlot("2026-12-09T09:40:00-03:00", NOW, RULES)?.end, "2026-12-09T10:25:00-03:00");
+});
+
+test("cada cuánto se elige se cambia con BOOKING_STEP_MINUTES", () => {
+  const rules = readRules({ BOOKING_STEP_MINUTES: "15" });
+  assert.deepEqual(hhmm(slotsForDate("2026-12-09", rules)).slice(0, 4), ["09:00", "09:15", "09:30", "09:45"]);
+  assert.throws(() => readRules({ BOOKING_STEP_MINUTES: "0" }), { code: "INVALID_CONFIG" });
+});
+
+test("no se acepta una hora fuera de los 5 minutos ni un turno que pasa el cierre", () => {
+  assert.equal(findBookableSlot("2026-12-09T09:42:00-03:00", NOW, RULES), null);
+  assert.equal(findBookableSlot("2026-12-09T11:50:00-03:00", NOW, RULES), null);
+  assert.equal(findBookableSlot("2026-12-09T18:20:00-03:00", NOW, RULES), null);
+  assert.equal(findBookableSlot("2026-12-09T08:55:00-03:00", NOW, RULES), null);
+});
+
+test("entre un turno y el siguiente quedan 10 minutos, no 10 de cada lado", () => {
+  // Turno de 9:40 a 10:25.
+  const busy = [{ start: "2026-12-09T09:40:00-03:00", end: "2026-12-09T10:25:00-03:00" }];
+  const free = hhmm(slotsForDate("2026-12-09", RULES).filter((slot) => isFree(slot, busy, 10)));
+  // Después: desde las 10:35. Antes: el turno tiene que terminar 9:30, y desde las 9:00 no entra ninguno.
+  assert.equal(free[0], "10:35");
+  assert.equal(free.includes("10:30"), false);
+
+  const later = [{ start: "2026-12-09T10:40:00-03:00", end: "2026-12-09T11:25:00-03:00" }];
+  const before = hhmm(slotsForDate("2026-12-09", RULES).filter((slot) => isFree(slot, later, 10)));
+  // 9:45 termina 10:30: justo 10 minutos antes del de las 10:40. 9:50 ya no.
+  assert.equal(before.includes("09:45"), true);
+  assert.equal(before.includes("09:50"), false);
 });
 
 test("el margen se cambia con BOOKING_GAP_MINUTES y 0 deja los turnos seguidos", () => {
-  const startsWith = (gap) => slotsForDate("2026-12-01", readRules({ BOOKING_GAP_MINUTES: gap }))
-    .map((slot) => slot.start.slice(11, 16));
-  assert.deepEqual(startsWith("15"), ["09:00", "10:00", "11:00", "15:00", "16:00", "17:00", "18:00"]);
-  assert.deepEqual(startsWith("0"), ["09:00", "09:45", "10:30", "11:15", "15:00", "15:45", "16:30", "17:15", "18:00"]);
-});
-
-test("no se acepta un horario de la grilla anterior, la de 9:30 sin margen", () => {
-  assert.equal(findBookableSlot("2026-12-09T09:30:00-03:00", NOW, RULES), null);
-  assert.equal(findBookableSlot("2026-12-09T10:15:00-03:00", NOW, RULES), null);
-  assert.equal(findBookableSlot("2026-12-09T09:55:00-03:00", NOW, RULES)?.end, "2026-12-09T10:40:00-03:00");
+  const busy = [{ start: "2026-12-09T09:40:00-03:00", end: "2026-12-09T10:25:00-03:00" }];
+  const firstAfter = (gap) => hhmm(slotsForDate("2026-12-09", RULES)
+    .filter((slot) => isFree(slot, busy, readRules({ BOOKING_GAP_MINUTES: gap }).gapMinutes)))[0];
+  assert.equal(firstAfter("15"), "10:40");
+  assert.equal(firstAfter("0"), "10:25");
 });
 
 test("sábados y domingos no tienen horarios", () => {
@@ -61,28 +87,32 @@ test("sábados y domingos no tienen horarios", () => {
   assert.deepEqual(slotsForDate("2026-10-11", RULES), []);
 });
 
-test("con 24 horas de anticipación, hoy no aparece y mañana arranca en el primer horario desde esa hora", () => {
-  const days = bookableDays(NOW, RULES);
-  assert.equal(days[0].date, "2026-12-08");
-  assert.equal(days[0].slots[0].start, "2026-12-08T10:50:00-03:00");
+test("se agenda desde mañana a cualquier hora, y nunca para el mismo día", () => {
+  // Lunes 7 a las 23:50: el martes arranca a las 9:00.
+  const lateNight = bookableDays(new Date("2026-12-07T23:50:00-03:00"), RULES);
+  assert.equal(lateNight[0].slots[0].start, "2026-12-08T09:00:00-03:00");
+  // Lunes 7 a las 10:00: el lunes no aparece aunque le queden horas por delante.
+  assert.equal(bookableDays(NOW, RULES)[0].date, "2026-12-08");
+  assert.equal(findBookableSlot("2026-12-07T15:00:00-03:00", NOW, RULES), null);
 });
 
-test("si al día siguiente le queda un solo horario, ese día se ofrece igual", () => {
-  // Jueves 10 a las 17:30: con 24 horas de anticipación al viernes solo le queda el de las 17:45.
-  const days = bookableDays(new Date("2026-12-10T17:30:00-03:00"), RULES);
-  assert.equal(days[0].date, "2026-12-11");
-  assert.deepEqual(days[0].slots.map((slot) => slot.start), ["2026-12-11T17:45:00-03:00"]);
+test("un viernes a la noche, lo primero es el lunes a las 9:00", () => {
+  const days = bookableDays(new Date("2026-12-11T21:00:00-03:00"), RULES);
+  assert.equal(days[0].slots[0].start, "2026-12-14T09:00:00-03:00");
 });
 
-test("la anticipación se cambia con BOOKING_MIN_NOTICE_HOURS", () => {
-  const rules = readRules({ BOOKING_MIN_NOTICE_HOURS: "48" });
-  assert.equal(rules.minNoticeHours, 48);
-  assert.equal(bookableDays(NOW, rules)[0].slots[0].start, "2026-12-09T10:50:00-03:00");
-  assert.deepEqual(readRules({}), { durationMinutes: 45, minNoticeHours: 24, gapMinutes: 10 });
+test("la anticipación se cambia con BOOKING_MIN_NOTICE_DAYS", () => {
+  const rules = readRules({ BOOKING_MIN_NOTICE_DAYS: "2" });
+  assert.equal(rules.minNoticeDays, 2);
+  assert.equal(bookableDays(NOW, rules)[0].slots[0].start, "2026-12-09T09:00:00-03:00");
+  // Con 0 se puede el mismo día, pero solo con horas que todavía no empezaron.
+  const sameDay = bookableDays(NOW, readRules({ BOOKING_MIN_NOTICE_DAYS: "0" }));
+  assert.equal(sameDay[0].slots[0].start, "2026-12-07T10:05:00-03:00");
+  assert.deepEqual(readRules({}), { durationMinutes: 45, minNoticeDays: 1, gapMinutes: 10, stepMinutes: 5 });
 });
 
 test("un valor de configuración inválido apaga la agenda en vez de adivinar", () => {
-  assert.throws(() => readRules({ BOOKING_MIN_NOTICE_HOURS: "48h" }), { code: "INVALID_CONFIG" });
+  assert.throws(() => readRules({ BOOKING_MIN_NOTICE_DAYS: "1d" }), { code: "INVALID_CONFIG" });
   assert.throws(() => readRules({ BOOKING_DURATION_MINUTES: "0" }), { code: "INVALID_CONFIG" });
   assert.throws(() => readRules({ BOOKING_GAP_MINUTES: "10m" }), { code: "INVALID_CONFIG" });
 });
@@ -112,10 +142,11 @@ test("valida y normaliza una reserva correcta", () => {
   });
 });
 
-test("rechaza trámites fuera de la lista y horarios fuera de la grilla o sin anticipación", () => {
+test("rechaza trámites fuera de la lista y horarios fuera de los 5 minutos o para el mismo día", () => {
   assert.equal(validateBooking(validInput({ service: "Otro" }), NOW, RULES).errors.service !== undefined, true);
-  assert.ok(validateBooking(validInput({ start: "2026-12-09T09:45:00-03:00" }), NOW, RULES).errors.start);
-  assert.ok(validateBooking(validInput({ start: "2026-12-08T09:00:00-03:00" }), NOW, RULES).errors.start);
+  assert.ok(validateBooking(validInput({ start: "2026-12-09T09:47:00-03:00" }), NOW, RULES).errors.start);
+  assert.ok(validateBooking(validInput({ start: "2026-12-07T15:00:00-03:00" }), NOW, RULES).errors.start);
+  assert.equal(validateBooking(validInput({ start: "2026-12-08T09:00:00-03:00" }), NOW, RULES).valid, true);
 });
 
 test("exige consentimiento, teléfono con al menos 8 dígitos y explicación de hasta 400 caracteres", () => {
