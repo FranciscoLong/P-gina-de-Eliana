@@ -54,12 +54,12 @@
     rel="stylesheet"
   >
 
-  <link rel="stylesheet" href="assets/styles.css?v=agenda-hora-libre-20261221-2">
+  <link rel="stylesheet" href="assets/styles.css?v=agenda-hora-libre-20261221-3">
   <script src="assets/hours.js?v=horario-20261201-1" defer></script>
   <script src="assets/notices-data.js?v=avisos-20261201-1" defer></script>
   <script src="assets/notices.js?v=avisos-20261022-1" defer></script>
   <script src="assets/service-messages.js?v=ventana-20261006-1" defer></script>
-  <script src="assets/main.js?v=agenda-hora-libre-20261221-1" defer></script>
+  <script src="assets/main.js?v=agenda-hora-libre-20261221-2" defer></script>
 
   <!-- Estadísticas de visitas de Vercel (Web Analytics): sin cookies. Ver README. -->
   <script>
@@ -1042,6 +1042,11 @@
             </div>
 
             <div class="booking-actions">
+              <!--
+                La hora elegida queda a la vista junto al botón: en el celular
+                la ruedita puede moverse sin querer al deslizar el formulario.
+              -->
+              <p class="booking-picked" id="bookingPicked"></p>
               <p class="booking-status" id="bookingStatus" role="status" aria-live="polite"></p>
               <!--
                 Lo que falta para confirmar; se achica a medida que se completa.
@@ -1060,7 +1065,7 @@
               >
                 Agendar por WhatsApp
               </a>
-              <button class="btn btn-dark is-incomplete" id="bookingSubmit" type="submit" aria-disabled="true" aria-describedby="bookingMissing">Confirmar turno</button>
+              <button class="btn btn-dark is-incomplete" id="bookingSubmit" type="submit" aria-disabled="true" aria-describedby="bookingPicked bookingMissing">Confirmar turno</button>
             </div>
           </form>
         </div>

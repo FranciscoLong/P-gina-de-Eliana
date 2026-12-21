@@ -27,6 +27,7 @@ const bookingWheel = document.getElementById("bookingWheel");
 const bookingTimeUp = document.getElementById("bookingTimeUp");
 const bookingTimeDown = document.getElementById("bookingTimeDown");
 const bookingChoice = document.getElementById("bookingChoice");
+const bookingPicked = document.getElementById("bookingPicked");
 const bookingStatus = document.getElementById("bookingStatus");
 const bookingFallback = document.getElementById("bookingFallback");
 const bookingSubmit = document.getElementById("bookingSubmit");
@@ -750,6 +751,16 @@ function renderWheel() {
   selectWheelIndex(index);
 }
 
+/*
+  La hora elegida se lee junto a la ruedita y también arriba de "Confirmar
+  turno": en el celular la ruedita puede moverse sin querer al deslizar el
+  formulario, y así se ve antes de confirmar.
+*/
+function showChoice(text) {
+  bookingChoice.textContent = text;
+  bookingPicked.textContent = text;
+}
+
 // Marca la hora del medio y la deja como elegida.
 function selectWheelIndex(index) {
   const times = dayTimes();
@@ -757,7 +768,7 @@ function selectWheelIndex(index) {
   if (!times.length) {
     wheelIndex = -1;
     bookingWheel.removeAttribute("aria-activedescendant");
-    bookingChoice.textContent = "";
+    showChoice("");
     bookingTimeUp.disabled = true;
     bookingTimeDown.disabled = true;
     return;
@@ -778,7 +789,7 @@ function selectWheelIndex(index) {
   bookingTimeDown.disabled = next === times.length - 1;
 
   const start = slotStart(selectedDate, times[next]);
-  bookingChoice.textContent = `Elegiste el ${formatSlot(start).replace(" a las 0", " a las ")}.`;
+  showChoice(`Elegiste el ${formatSlot(start).replace(" a las 0", " a las ")}.`);
   if (selectedSlot !== start) {
     selectedSlot = start;
     resetAttempt();
@@ -1008,6 +1019,8 @@ bookingForm.addEventListener("submit", async (event) => {
     selectedSlot = null;
     resetAttempt();
     availability = null;
+    // Vacía fechas y ruedita: al volver a abrir no queda a la vista la hora ya agendada.
+    renderDates();
     markMissing = false;
     leftFields.clear();
     refreshBookingForm();
