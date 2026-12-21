@@ -95,6 +95,20 @@ globalThis.fetch = async (url, init = {}) => {
   return network.events.has(id) ? jsonResponse(200, network.events.get(id)) : jsonResponse(404, {});
 };
 
+/*
+  El DNS también es falso: todo dominio recibe correo salvo los de
+  dns.noMail (no existen); dns.down simula que el DNS no contesta.
+*/
+const emailDomain = require("../api/_lib/email-domain");
+const dns = { lookups: [], noMail: new Set(), down: false };
+emailDomain.resolver.resolveMx = async (domain) => {
+  dns.lookups.push(domain);
+  if (dns.down) throw Object.assign(new Error("timeout"), { code: "ETIMEOUT" });
+  if (dns.noMail.has(domain)) throw Object.assign(new Error("not found"), { code: "ENOTFOUND" });
+  return [{ exchange: `mx.${domain}`, priority: 10 }];
+};
+
+const { MESSAGES } = require("../assets/fields.js");
 const availability = require("../api/availability");
 const cancelTurn = require("../api/anular-turno");
 const bookings = require("../api/bookings");
@@ -145,6 +159,7 @@ test.beforeEach((t) => {
   }
   Object.assign(process.env, BASE_ENV);
   Object.assign(network, { requests: [], busy: [], events: new Map(), allDay: [], turnstile: true, resendStatus: 200, googleDown: false });
+  Object.assign(dns, { lookups: [], noMail: new Set(), down: false });
 });
 
 test("con el interruptor apagado no se toca Google y la configuración dice que no hay agenda", async () => {
@@ -234,6 +249,24 @@ test("sin Turnstile válido no se consulta el calendario", async () => {
   const response = await call(bookings, { method: "POST", body: bookingBody() });
   assert.equal(response.status, 403);
   assert.equal(network.requests.some((request) => request.url.includes("googleapis")), false);
+  assert.deepEqual(dns.lookups, []);
+});
+
+test("un correo cuyo dominio no existe no agenda ni manda correos", async () => {
+  dns.noMail.add("gmail.con");
+  const response = await call(bookings, { method: "POST", body: bookingBody({ email: "ana@gmail.con" }) });
+  assert.equal(response.status, 400);
+  assert.deepEqual(response.body.fields, { email: MESSAGES.emailNoDomain });
+  assert.deepEqual(dns.lookups, ["gmail.con"]);
+  assert.equal(network.events.size, 0);
+  assert.equal(sentEmails().length, 0);
+});
+
+test("si el DNS no contesta, el turno se agenda igual", async () => {
+  dns.down = true;
+  const response = await call(bookings, { method: "POST", body: bookingBody() });
+  assert.equal(response.status, 201);
+  assert.equal(network.events.size, 1);
 });
 
 test("un horario recién ocupado responde 409", async () => {

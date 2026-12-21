@@ -1,8 +1,9 @@
 "use strict";
 
 /*
-  Confirma un turno: valida los datos, verifica Turnstile, crea el evento en
-  el calendario de Eliana y manda los dos correos.
+  Confirma un turno: valida los datos, verifica Turnstile, revisa que exista
+  lo que va después de la @ del correo, crea el evento en el calendario de
+  Eliana y manda los dos correos.
 
   El turno queda confirmado en cuanto existe el evento. Si después falla un
   correo, la respuesta lo dice (emailSent: false) para que la página le pida
@@ -13,6 +14,8 @@ const { gapMinutesFor, readRules, validateBooking } = require("./_lib/booking");
 const { createCalendarClient } = require("./_lib/google-calendar");
 const { SlotTakenError, cancelToken, reserveSlot } = require("./_lib/reservations");
 const { clientConfirmation, officeNotification, sendEmail } = require("./_lib/booking-emails");
+const { emailDomainMissing } = require("./_lib/email-domain");
+const { MESSAGES } = require("../assets/fields.js");
 const {
   UNAVAILABLE_MESSAGE,
   bookingEnabled,
@@ -104,6 +107,11 @@ module.exports = async (req, res) => {
   }
 
   const booking = checked.value;
+  // Recién después de Turnstile: solo una persona hace que el servidor consulte el DNS.
+  if (await emailDomainMissing(booking.email)) {
+    return send(res, 400, { error: "Revisá los datos ingresados.", fields: { email: MESSAGES.emailNoDomain } });
+  }
+
   let reservation;
   try {
     reservation = await reserveSlot({

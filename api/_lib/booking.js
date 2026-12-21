@@ -42,6 +42,12 @@ const HORIZON_DAYS = 45;
   siguiente; withGap dice si entre turno y turno queda BOOKING_GAP_MINUTES.
 */
 const { SITE_HOURS } = require("../../assets/hours.js");
+/*
+  Las reglas y los avisos de nombre, correo y teléfono están en
+  assets/fields.js, el mismo archivo que usa la página: así la página y el
+  servidor revisan lo mismo. Las pruebas lo cargan, igual que hours.js.
+*/
+const SiteFields = require("../../assets/fields.js");
 
 // Copia congelada a fondo: lo que alguien cambie en SITE_HOURS en ejecución no toca la agenda.
 const SCHEDULES = Object.freeze(
@@ -87,7 +93,7 @@ const SERVICES = Object.freeze([
   "Tasaciones"
 ]);
 
-const LIMITS = Object.freeze({ name: 120, email: 254, phone: 40, details: 400 });
+const LIMITS = Object.freeze({ ...SiteFields.LIMITS, details: 400 });
 
 function readWholeNumber(env, key, fallback, max) {
   const raw = env[key];
@@ -256,9 +262,12 @@ function validateBooking(input, now, rules) {
 
   if (!SERVICES.includes(service)) errors.service = "Elegí el motivo de la consulta.";
   if (!slot) errors.start = "Ese horario ya no se puede agendar. Elegí otro.";
-  if (name.length < 2) errors.name = "Ingresá tu nombre.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Ingresá un correo válido.";
-  if ((phone.match(/\d/g) || []).length < 8) errors.phone = "Ingresá un teléfono válido.";
+  const nameProblem = SiteFields.checkName(name);
+  const emailProblem = SiteFields.checkEmail(email);
+  const phoneProblem = SiteFields.checkPhone(phone);
+  if (nameProblem) errors.name = nameProblem.message;
+  if (emailProblem) errors.email = emailProblem.message;
+  if (phoneProblem) errors.phone = phoneProblem.message;
   if (!details) errors.details = "Contanos brevemente qué necesitás consultar.";
   else if (details.length > LIMITS.details) {
     errors.details = `La explicación no puede superar los ${LIMITS.details} caracteres.`;

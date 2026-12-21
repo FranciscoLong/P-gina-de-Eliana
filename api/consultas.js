@@ -2,11 +2,14 @@
 
 /*
   Recibe una consulta del formulario de la página: valida los datos, verifica
-  Turnstile y le manda el correo a Eliana (ver api/_lib/contact.js).
+  Turnstile, revisa que exista lo que va después de la @ del correo y le
+  manda el correo a Eliana (ver api/_lib/contact.js).
 */
 
 const { officeContactMessage, validateContact } = require("./_lib/contact");
 const { sendEmail } = require("./_lib/booking-emails");
+const { emailDomainMissing } = require("./_lib/email-domain");
+const { MESSAGES } = require("../assets/fields.js");
 const {
   CONTACT_TURNSTILE_ACTION,
   CONTACT_UNAVAILABLE_MESSAGE,
@@ -44,6 +47,11 @@ module.exports = async (req, res) => {
   }
 
   const contact = checked.value;
+  // Recién después de Turnstile: solo una persona hace que el servidor consulte el DNS.
+  if (await emailDomainMissing(contact.email)) {
+    return send(res, 400, { error: "Revisá los datos ingresados.", fields: { email: MESSAGES.emailNoDomain } });
+  }
+
   try {
     // Resend descarta un reenvío con la misma clave: un doble toque no duplica el correo.
     await sendEmail(officeContactMessage(contact), `consulta-${contact.idempotencyKey}`);

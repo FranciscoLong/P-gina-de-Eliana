@@ -1156,10 +1156,14 @@ body.modal-open {
   font-weight: 700;
 }
 
-/* Cada campo agrupa su etiqueta, el control y el aviso de error. */
+/*
+  Cada campo agrupa su etiqueta, el control y el aviso de error. Arriba de
+  todo: si el campo de al lado crece con un aviso, este no se estira.
+*/
 .booking-field {
   min-width: 0;
   display: grid;
+  align-content: start;
   gap: 6px;
 }
 
@@ -1172,6 +1176,40 @@ body.modal-open {
   font-size: var(--fs-small);
   font-weight: 700;
   line-height: 1.4;
+}
+
+/* "¿Quisiste decir nombre@gmail.com?" debajo del correo, con el botón para corregirlo. */
+.email-suggestion {
+  color: var(--gray-700);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+
+.email-suggestion:empty {
+  display: none;
+}
+
+.email-suggestion strong {
+  color: var(--green-950);
+  overflow-wrap: anywhere;
+}
+
+.email-suggestion-fix {
+  min-height: 24px;
+  margin-left: 2px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--green-800);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.email-suggestion-fix:hover {
+  color: var(--green-950);
 }
 
 .booking-form [aria-invalid="true"],
