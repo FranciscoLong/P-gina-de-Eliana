@@ -139,11 +139,20 @@ Reglas, centralizadas en `api/_lib/booking.js` (el horario, en `assets/hours.js`
 - Lunes a viernes, en turnos de 45 minutos. El horario va por tramos de fechas
   (`SITE_HOURS` en `assets/hours.js`; `booking.js` los lee de ahí). Desde el
   1 de diciembre de 2026 hay uno solo:
-  - De 9:00 a 12:30 y de 15:00 a 19:00, con **10 minutos de margen** entre
-    turno y turno por si alguno se alarga. Quedan a las 9:00, 9:55, 10:50 y
-    11:45, y a las 15:00, 15:55, 16:50 y 17:45. Para cambiar el margen, cargá
-    `BOOKING_GAP_MINUTES` en Vercel (por ejemplo, `15`; con `0` los turnos van
-    seguidos) y volvé a desplegar.
+  - De 9:00 a 12:30 y de 15:00 a 19:00. **La persona elige la hora** con una
+    ruedita (desde el 21 de diciembre de 2026; antes había horarios fijos):
+    cualquier hora **cada 5 minutos** cuyo turno termine antes del cierre, o
+    sea que lo último es 11:45 a la mañana y 18:15 a la tarde. Para cambiar
+    cada cuánto se elige, cargá `BOOKING_STEP_MINUTES` en Vercel (por ejemplo,
+    `15`) y volvé a desplegar.
+  - Entre un turno y el siguiente quedan **10 minutos de margen** por si
+    alguno se alarga. Es uno solo, no se suma de los dos lados: si un turno
+    termina 10:25, el siguiente puede empezar 10:35. Vale también contra lo
+    que Eliana tenga anotado en el calendario. Para cambiarlo, cargá
+    `BOOKING_GAP_MINUTES` (por ejemplo, `15`; con `0` los turnos van
+    seguidos).
+  - Con hora libre una mañana puede rendir menos: turnos a las 9:40 y a las
+    11:05 dejan huecos donde no entra otro de 45 minutos.
   - Los tramos anteriores (9:30 a 12:30 hasta el 30 de noviembre, y las
     mañanas cerradas del 2 al 23 de noviembre) se borraron al pasar. Para un
     cambio con fecha (un cierre, otro horario), se agrega un tramo con su
@@ -162,8 +171,13 @@ Reglas, centralizadas en `api/_lib/booking.js` (el horario, en `assets/hours.js`
     renovar el `?v=` de `hours.js` en `index.html`. El horario escrito en
     `index.html` queda sólo para quien no tiene JavaScript.
 - Hasta 45 días hacia adelante.
-- **Anticipación mínima de 24 horas.** Para cambiarla, cargá
-  `BOOKING_MIN_NOTICE_HOURS` en Vercel (por ejemplo, `48`) y volvé a desplegar.
+- **Desde mañana, a cualquier hora, y nunca para el mismo día.** Hoy a la
+  noche se puede agendar mañana a las 9:00; un viernes, lo primero es el
+  lunes. Se eligió así porque si Eliana está en una escritura, un turno para
+  dentro de unas horas no le da margen. Para cambiarlo, cargá
+  `BOOKING_MIN_NOTICE_DAYS` en Vercel (`2` es desde pasado mañana; `0`
+  permite el mismo día con horas que todavía no empezaron) y volvé a
+  desplegar.
 - Un evento con horario bloquea los horarios que toca si está marcado como
   **Ocupado** (lo normal); si está como Disponible, no bloquea.
 - Un evento **de todo el día** en el calendario de turnos bloquea el día entero,
@@ -173,9 +187,12 @@ Reglas, centralizadas en `api/_lib/booking.js` (el horario, en `assets/hours.js`
   rechazó.
 
 Dos personas no pueden tomar el mismo horario: cada turno usa un id de evento
-fijo por horario y Google rechaza el segundo. Si un envío se reintenta, se
-reconoce y no se duplica. Si Eliana borra o mueve un turno, el horario vuelve a
-quedar libre.
+fijo por hora y Google rechaza el segundo. Como cada uno elige la hora, dos
+turnos distintos también pueden pisarse (9:40 y 9:45): después de crear el
+turno se revisa si quedó otro de la página a menos del margen y, si lo hay,
+queda el que Google creó primero y el otro recibe "Ese horario acaba de
+ocuparse". Si un envío se reintenta, se reconoce y no se duplica. Si Eliana
+borra o mueve un turno, el horario vuelve a quedar libre.
 
 ### Enlace para carteles: `/reservar`
 
@@ -239,9 +256,10 @@ si la página cambia, se ajusta la redirección y el cartel sigue sirviendo.
 | `BOOKING_NOTIFY_EMAIL` | Opcional: a quién avisar de cada turno y de cada consulta (por defecto, el correo de Eliana). |
 | `CONTACT_FORM_ENABLED` | Opcional: `false` apaga el formulario de consultas por correo. Sin la variable, anda si están Turnstile y Resend. |
 | `BOOKING_ALLOWED_ORIGINS` | `https://www.escribaniaisbarbo.com.uy` |
-| `BOOKING_MIN_NOTICE_HOURS` | Opcional: anticipación mínima en horas (24 por defecto). |
+| `BOOKING_MIN_NOTICE_DAYS` | Opcional: desde cuántos días después de hoy se agenda (1 por defecto: desde mañana, nunca el mismo día). |
 | `BOOKING_DURATION_MINUTES` | Opcional: duración del turno (45 por defecto). |
-| `BOOKING_GAP_MINUTES` | Opcional: margen entre turnos desde el 1 de diciembre de 2026 (10 por defecto). |
+| `BOOKING_GAP_MINUTES` | Opcional: margen entre un turno y el siguiente (10 por defecto). |
+| `BOOKING_STEP_MINUTES` | Opcional: cada cuántos minutos se puede elegir la hora (5 por defecto). |
 
 Cada calendario de la tabla tiene que estar compartido con el correo de la
 cuenta de servicio (`turnos-web@escribania-turnos.iam.gserviceaccount.com`):

@@ -12,10 +12,10 @@ const {
 
 const SLOT = { start: "2026-10-07T09:30:00-03:00", end: "2026-10-07T10:15:00-03:00" };
 
-function booking(key = "clave-de-prueba-0001") {
+function booking(key = "clave-de-prueba-0001", slot = SLOT) {
   return {
     service: "Sucesiones",
-    slot: SLOT,
+    slot,
     name: "Ana Pérez",
     email: "ana@example.com",
     phone: "099 123 456",
@@ -27,11 +27,13 @@ function booking(key = "clave-de-prueba-0001") {
 /*
   Calendario en memoria que imita a Google: el id de un evento borrado sigue
   ocupado, freeBusy ignora los cancelados, los de todo el día y los marcados
-  como disponibles, y una inserción con id repetido da 409.
+  como disponibles, una inserción con id repetido da 409 y cada evento nuevo
+  lleva la hora en que se creó (una por milisegundo, en orden).
 */
 function fakeCalendar({ events = [], extraBusy = [] } = {}) {
   const store = new Map(events.map((event) => [event.id, event]));
-  const calls = { inserts: 0 };
+  const calls = { inserts: 0, deletes: 0 };
+  let clock = Date.parse("2026-10-05T10:00:00Z");
 
   return {
     store,
@@ -50,25 +52,39 @@ function fakeCalendar({ events = [], extraBusy = [] } = {}) {
       if (store.has(event.id)) {
         throw Object.assign(new Error("duplicate"), { status: 409 });
       }
-      const created = { ...event, status: "confirmed", htmlLink: `https://calendar/${event.id}` };
+      clock += 1;
+      const created = {
+        ...event,
+        status: "confirmed",
+        created: new Date(clock).toISOString(),
+        htmlLink: `https://calendar/${event.id}`
+      };
       store.set(event.id, created);
       return created;
     },
     async getEvent(_calendarId, id) {
       return store.get(id) || null;
+    },
+    async deleteEvent(_calendarId, id) {
+      calls.deletes += 1;
+      const existing = store.get(id);
+      if (existing) store.set(id, { ...existing, status: "cancelled" });
     }
   };
 }
 
-function reserve(calendar, key) {
+function reserve(calendar, key, { slot = SLOT, gapMinutes = 10 } = {}) {
   return reserveSlot({
     calendar,
     calendarId: "eliana@example.com",
     blockingCalendarIds: ["eliana@example.com"],
-    booking: booking(key),
-    bookedAt: "5/10/26 10:00"
+    booking: booking(key, slot),
+    bookedAt: "5/10/26 10:00",
+    gapMinutes
   });
 }
+
+const active = (calendar) => [...calendar.store.values()].filter((event) => event.status !== "cancelled");
 
 test("el id del evento solo usa caracteres base32hex", () => {
   assert.equal(eventIdFor(SLOT, 0), "turno202610070930v0");
@@ -111,6 +127,57 @@ test("dos confirmaciones simultáneas del mismo horario dejan un solo turno", as
   assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
   assert.ok(results.some((result) => result.reason instanceof SlotTakenError));
   assert.equal(calendar.store.size, 1);
+});
+
+test("dos personas que eligen casi a la vez horas que se pisan dejan un solo turno, el que llegó primero", async () => {
+  const calendar = fakeCalendar();
+  // 9:30 y 9:35 tienen ids distintos: el 409 de Google no las separa.
+  const results = await Promise.allSettled([
+    reserve(calendar, "primera-persona-0001"),
+    reserve(calendar, "segunda-persona-0002", {
+      slot: { start: "2026-10-07T09:35:00-03:00", end: "2026-10-07T10:20:00-03:00" }
+    })
+  ]);
+  assert.equal(results[0].status, "fulfilled");
+  assert.ok(results[1].reason instanceof SlotTakenError);
+  assert.deepEqual(active(calendar).map((event) => event.id), ["turno202610070930v0"]);
+  assert.equal(calendar.calls.deletes, 1);
+});
+
+test("dos turnos a menos del margen también se separan, y a 10 minutos justos quedan los dos", async () => {
+  const tooClose = fakeCalendar();
+  // 9:30–10:15 y 10:20: solo 5 minutos entre uno y otro.
+  const close = await Promise.allSettled([
+    reserve(tooClose, "primera-persona-0001"),
+    reserve(tooClose, "segunda-persona-0002", {
+      slot: { start: "2026-10-07T10:20:00-03:00", end: "2026-10-07T11:05:00-03:00" }
+    })
+  ]);
+  assert.equal(close.filter((result) => result.status === "fulfilled").length, 1);
+  assert.equal(active(tooClose).length, 1);
+
+  const justRight = fakeCalendar();
+  const apart = await Promise.allSettled([
+    reserve(justRight, "primera-persona-0001"),
+    reserve(justRight, "segunda-persona-0002", {
+      slot: { start: "2026-10-07T10:25:00-03:00", end: "2026-10-07T11:10:00-03:00" }
+    })
+  ]);
+  assert.ok(apart.every((result) => result.status === "fulfilled"));
+  assert.equal(active(justRight).length, 2);
+});
+
+test("un turno que ya estaba deja libre recién 10 minutos después de que termina", async () => {
+  const calendar = fakeCalendar();
+  await reserve(calendar, "primera-persona-0001");
+  // El de las 9:30 termina 10:15: 10:20 no, 10:25 sí.
+  await assert.rejects(reserve(calendar, "segunda-persona-0002", {
+    slot: { start: "2026-10-07T10:20:00-03:00", end: "2026-10-07T11:05:00-03:00" }
+  }), SlotTakenError);
+  const { created } = await reserve(calendar, "tercera-persona-0003", {
+    slot: { start: "2026-10-07T10:25:00-03:00", end: "2026-10-07T11:10:00-03:00" }
+  });
+  assert.equal(created, true);
 });
 
 test("un evento ajeno superpuesto bloquea el horario", async () => {

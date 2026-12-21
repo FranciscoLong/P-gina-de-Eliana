@@ -5,8 +5,14 @@
 
   El evento de cada horario usa un id determinístico ("turno" + fecha + hora +
   "v" + n). Google rechaza con 409 un id que ya existe en el calendario, así que
-  si dos personas confirman el mismo horario a la vez, solo una inserción
+  si dos personas confirman la misma hora a la vez, solo una inserción
   prospera: el calendario hace de candado.
+
+  Como cada persona elige la hora, dos turnos distintos pueden pisarse (9:40 y
+  9:45) y sus ids no chocan. Por eso, después de crear el turno se revisa si
+  quedó otro turno de la página demasiado cerca: si lo hay, se queda el que
+  Google creó primero y el otro se borra. Las dos confirmaciones llegan a la
+  misma conclusión, así que nunca quedan las dos ni se borran las dos.
 
   El sufijo n existe porque un id borrado sigue ocupado en Google: si Eliana
   cancela o mueve un turno, el horario vuelve a quedar libre y el siguiente se
@@ -20,7 +26,7 @@
 */
 
 const crypto = require("node:crypto");
-const { UTC_OFFSET, overlaps } = require("./booking");
+const { UTC_OFFSET, overlaps, withMargin } = require("./booking");
 
 const MAX_ID_SUFFIX = 20;
 // Google guarda cumpleaños y ubicación de trabajo como eventos de todo el día: no son ausencias.
@@ -139,20 +145,45 @@ async function findOwnEvent(calendar, calendarId, booking) {
   return null;
 }
 
+// Orden de llegada según Google; con la misma hora de creación decide el id, para que no haya empate.
+function createdBefore(a, b) {
+  const left = Date.parse(a.created || "") || 0;
+  const right = Date.parse(b.created || "") || 0;
+  return left !== right ? left < right : a.id < b.id;
+}
+
+/*
+  Otro turno de la página creado antes que este y a menos del margen: este
+  sobra. Solo cuentan los turnos de la página: un evento de Eliana que ya
+  estaba lo detecta freeBusy antes de crear nada.
+*/
+async function earlierRival(calendar, calendarId, event, guarded) {
+  const { items } = await calendar.listEvents(calendarId, { timeMin: guarded.start, timeMax: guarded.end });
+  return (items || []).find((other) => other.id !== event.id
+    && isWebBooking(other)
+    && other.status !== "cancelled"
+    && other.transparency !== "transparent"
+    && other.start?.dateTime
+    && overlaps(guarded, { start: other.start.dateTime, end: other.end?.dateTime })
+    && createdBefore(other, event));
+}
+
 /*
   Devuelve { event, created }. created es false cuando el mismo envío ya había
   creado el turno (por ejemplo, se cortó la conexión antes de la respuesta):
-  en ese caso no se vuelven a mandar los correos.
+  en ese caso no se vuelven a mandar los correos. gapMinutes es el margen que
+  tiene que quedar libre antes y después del turno.
 */
-async function reserveSlot({ calendar, calendarId, blockingCalendarIds, booking, bookedAt }) {
+async function reserveSlot({ calendar, calendarId, blockingCalendarIds, booking, bookedAt, gapMinutes = 0 }) {
+  const guarded = withMargin(booking.slot, gapMinutes);
   const busy = await blockedIntervals(
     calendar,
     { calendarId, blockingCalendarIds },
-    booking.slot.start,
-    booking.slot.end
+    guarded.start,
+    guarded.end
   );
 
-  if (busy.some((interval) => overlaps(booking.slot, interval))) {
+  if (busy.some((interval) => overlaps(guarded, interval))) {
     const own = await findOwnEvent(calendar, calendarId, booking);
     if (own) {
       return { event: own, created: false };
@@ -163,13 +194,22 @@ async function reserveSlot({ calendar, calendarId, blockingCalendarIds, booking,
   const cancelKey = crypto.randomBytes(18).toString("base64url");
   for (let suffix = 0; suffix < MAX_ID_SUFFIX; suffix += 1) {
     const id = eventIdFor(booking.slot, suffix);
+    let event;
     try {
-      const event = await calendar.insertEvent(calendarId, buildEvent(id, booking, bookedAt, cancelKey));
-      return { event, created: true };
+      event = await calendar.insertEvent(calendarId, buildEvent(id, booking, bookedAt, cancelKey));
     } catch (error) {
       if (error.status !== 409) {
         throw error;
       }
+    }
+
+    if (event) {
+      // Otra persona eligió casi a la vez una hora que se pisa con esta y llegó primero.
+      if (await earlierRival(calendar, calendarId, event, guarded)) {
+        await calendar.deleteEvent(calendarId, event.id);
+        throw new SlotTakenError();
+      }
+      return { event, created: true };
     }
 
     const existing = await calendar.getEvent(calendarId, id);

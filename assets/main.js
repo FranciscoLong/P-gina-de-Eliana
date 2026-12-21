@@ -23,7 +23,10 @@ const bookingServiceFixed = document.getElementById("bookingServiceFixed");
 const bookingServiceField = document.getElementById("bookingServiceField");
 const bookingService = document.getElementById("bookingService");
 const bookingDates = document.getElementById("bookingDates");
-const bookingSlots = document.getElementById("bookingSlots");
+const bookingWheel = document.getElementById("bookingWheel");
+const bookingTimeUp = document.getElementById("bookingTimeUp");
+const bookingTimeDown = document.getElementById("bookingTimeDown");
+const bookingChoice = document.getElementById("bookingChoice");
 const bookingStatus = document.getElementById("bookingStatus");
 const bookingFallback = document.getElementById("bookingFallback");
 const bookingSubmit = document.getElementById("bookingSubmit");
@@ -400,7 +403,12 @@ const leftFields = new Set();
 
 // Un día sin ningún horario libre, por turnos tomados o por un evento de todo el día.
 function isFullDay(day) {
-  return !day.slots.some((slot) => slot.status === "available");
+  return !day.times.length;
+}
+
+// "2026-12-22" y "09:40" → "2026-12-22T09:40:00-03:00", el inicio que espera /api/bookings.
+function slotStart(date, time) {
+  return `${date}T${time}:00${availability.utcOffset}`;
 }
 
 function formatSlot(start) {
@@ -480,7 +488,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const BOOKING_FIELDS = {
   slot: {
     error: "bookingSlotError",
-    control: () => bookingSlots.querySelector("button:not([disabled])") || bookingDates.querySelector("button:not([disabled])")
+    control: () => (bookingWheel.children.length ? bookingWheel : bookingDates.querySelector("button:not([disabled])"))
   },
   service: { error: "bookingServiceError", control: () => bookingService },
   name: { error: "bookingNameError", control: () => bookingForm.elements.name },
@@ -581,12 +589,6 @@ function refreshBookingForm() {
   return problems;
 }
 
-function showSlotHint() {
-  if (selectedSlot && !bookingStatus.classList.contains("is-error")) {
-    setBookingStatus(`Elegiste el ${formatSlot(selectedSlot)}.`);
-  }
-}
-
 async function showBookingStep() {
   /*
     Si el trámite vino de Servicios se muestra fijo; si no, se pide con el
@@ -635,7 +637,7 @@ async function loadAvailability() {
         || availability.days[0]?.date
         || null;
     }
-    if (!availability.days.some((day) => day.slots.some((slot) => slot.start === selectedSlot && slot.status === "available"))) {
+    if (!availability.days.some((day) => day.times.some((time) => slotStart(day.date, time) === selectedSlot))) {
       selectedSlot = null;
     }
 
@@ -646,8 +648,9 @@ async function loadAvailability() {
     });
   } catch (_error) {
     availability = null;
+    selectedSlot = null;
     bookingDates.innerHTML = "";
-    bookingSlots.innerHTML = "";
+    renderWheel();
     setBookingStatus(UNAVAILABLE_MESSAGE, { error: true, offerWhatsApp: true });
   } finally {
     bookingDates.removeAttribute("aria-busy");
@@ -703,38 +706,138 @@ function renderDates(center = false) {
   if (center) {
     centerSelectedDate();
   }
-  renderSlots();
+  renderWheel();
 }
 
-function renderSlots() {
-  const day = availability?.days?.find((entry) => entry.date === selectedDate);
-  if (!day) {
-    bookingSlots.replaceChildren();
+/*
+  RUEDITA DE LA HORA
+  Una lista que se desplaza y se frena con cada hora en la franja del medio
+  (scroll-snap): la del medio es la elegida. Muestra solo las horas libres
+  del día. Se mueve con la rueda del mouse, deslizando el dedo, con las
+  flechas de arriba y abajo, con el teclado o tocando una hora.
+*/
+// Alto de cada hora en la ruedita: el mismo que .booking-wheel-option en styles.css.
+const WHEEL_ROW = 44;
+let wheelIndex = -1;
+// Mientras la ruedita viaja a una hora elegida con flecha o teclado, el desplazamiento no cambia la elección.
+let wheelTarget = null;
+let wheelTargetTimer = 0;
+
+function dayTimes() {
+  return availability?.days?.find((day) => day.date === selectedDate)?.times || [];
+}
+
+// "09:40" se lee "9:40", como el resto de los horarios de la página.
+const clockText = (time) => time.replace(/^0/, "");
+
+function renderWheel() {
+  const times = dayTimes();
+  const current = times.findIndex((time) => slotStart(selectedDate, time) === selectedSlot);
+  bookingWheel.replaceChildren(...times.map((time, index) => {
+    const option = document.createElement("li");
+    option.id = `bookingTime${index}`;
+    option.className = "booking-wheel-option";
+    option.setAttribute("role", "option");
+    option.textContent = clockText(time);
+    option.addEventListener("click", () => moveWheel(index));
+    return option;
+  }));
+
+  wheelIndex = -1;
+  wheelTarget = null;
+  const index = Math.max(current, 0);
+  bookingWheel.scrollTo({ top: index * WHEEL_ROW, behavior: "instant" });
+  selectWheelIndex(index);
+}
+
+// Marca la hora del medio y la deja como elegida.
+function selectWheelIndex(index) {
+  const times = dayTimes();
+  const options = bookingWheel.children;
+  if (!times.length) {
+    wheelIndex = -1;
+    bookingWheel.removeAttribute("aria-activedescendant");
+    bookingChoice.textContent = "";
+    bookingTimeUp.disabled = true;
+    bookingTimeDown.disabled = true;
     return;
   }
 
-  bookingSlots.replaceChildren(...day.slots.map((slot) => {
-    const button = document.createElement("button");
-    const available = slot.status === "available";
-    const time = slot.start.slice(11, 16);
-    button.type = "button";
-    button.className = `booking-slot${slot.start === selectedSlot ? " is-selected" : ""}`;
-    button.disabled = !available;
-    button.setAttribute("aria-pressed", String(slot.start === selectedSlot));
-    // El texto oculto evita que "ocupado" dependa solo del tachado.
-    button.innerHTML = `${time}<span class="visually-hidden">${available ? "" : " (ocupado)"}</span>`;
-    button.addEventListener("click", () => {
-      if (selectedSlot !== slot.start) {
-        resetAttempt();
-      }
-      selectedSlot = slot.start;
-      renderSlots();
-      refreshBookingForm();
-      showSlotHint();
-    });
-    return button;
-  }));
+  const next = Math.min(Math.max(index, 0), times.length - 1);
+  if (next === wheelIndex) {
+    return;
+  }
+  wheelIndex = next;
+  [...options].forEach((option, position) => {
+    option.classList.toggle("is-selected", position === next);
+    option.classList.toggle("is-near", Math.abs(position - next) === 1);
+    option.setAttribute("aria-selected", String(position === next));
+  });
+  bookingWheel.setAttribute("aria-activedescendant", options[next].id);
+  bookingTimeUp.disabled = next === 0;
+  bookingTimeDown.disabled = next === times.length - 1;
+
+  const start = slotStart(selectedDate, times[next]);
+  bookingChoice.textContent = `Elegiste el ${formatSlot(start).replace(" a las 0", " a las ")}.`;
+  if (selectedSlot !== start) {
+    selectedSlot = start;
+    resetAttempt();
+    refreshBookingForm();
+  }
 }
+
+// Lleva la ruedita hasta una hora; el desplazamiento suave lo pone el CSS (salvo con movimiento reducido).
+function moveWheel(index) {
+  const times = dayTimes();
+  if (!times.length) {
+    return;
+  }
+  const next = Math.min(Math.max(index, 0), times.length - 1);
+  wheelTarget = next;
+  selectWheelIndex(next);
+  bookingWheel.scrollTo({ top: next * WHEEL_ROW });
+  clearTimeout(wheelTargetTimer);
+  wheelTargetTimer = setTimeout(settleWheel, 700);
+}
+
+// Cuando la ruedita se frena, manda la hora que quedó en el medio.
+function settleWheel() {
+  wheelTarget = null;
+  selectWheelIndex(Math.round(bookingWheel.scrollTop / WHEEL_ROW));
+}
+
+bookingWheel.addEventListener("scroll", () => {
+  const index = Math.round(bookingWheel.scrollTop / WHEEL_ROW);
+  if (wheelTarget !== null) {
+    if (index !== wheelTarget) {
+      return;
+    }
+    wheelTarget = null;
+  }
+  selectWheelIndex(index);
+}, { passive: true });
+
+bookingWheel.addEventListener("scrollend", settleWheel);
+
+// Flechas: de a una hora de la lista; Re Pág y Av Pág: de a 12 (una hora de reloj si no hay turnos en el medio); Inicio y Fin.
+bookingWheel.addEventListener("keydown", (event) => {
+  const last = dayTimes().length - 1;
+  const moves = {
+    ArrowUp: wheelIndex - 1,
+    ArrowDown: wheelIndex + 1,
+    PageUp: wheelIndex - 12,
+    PageDown: wheelIndex + 12,
+    Home: 0,
+    End: last
+  };
+  if (event.key in moves && last >= 0) {
+    event.preventDefault();
+    moveWheel(moves[event.key]);
+  }
+});
+
+bookingTimeUp.addEventListener("click", () => moveWheel(wheelIndex - 1));
+bookingTimeDown.addEventListener("click", () => moveWheel(wheelIndex + 1));
 
 // El script de Cloudflare se carga recién cuando alguien abre la agenda.
 function loadTurnstileScript() {

@@ -9,7 +9,7 @@
   al cliente que anote los datos, pero el turno no se deshace.
 */
 
-const { readRules, validateBooking } = require("./_lib/booking");
+const { gapMinutesFor, readRules, validateBooking } = require("./_lib/booking");
 const { createCalendarClient } = require("./_lib/google-calendar");
 const { SlotTakenError, cancelToken, reserveSlot } = require("./_lib/reservations");
 const { clientConfirmation, officeNotification, sendEmail } = require("./_lib/booking-emails");
@@ -110,7 +110,8 @@ module.exports = async (req, res) => {
       calendar,
       ...calendarIds(),
       booking,
-      bookedAt: bookedAtLabel(now)
+      bookedAt: bookedAtLabel(now),
+      gapMinutes: gapMinutesFor(booking.slot.start.slice(0, 10), rules)
     });
   } catch (error) {
     if (error instanceof SlotTakenError) {

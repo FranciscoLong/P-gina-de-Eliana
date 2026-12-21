@@ -54,12 +54,12 @@
     rel="stylesheet"
   >
 
-  <link rel="stylesheet" href="assets/styles.css?v=accesibilidad-20261130-1">
+  <link rel="stylesheet" href="assets/styles.css?v=agenda-hora-libre-20261221-1">
   <script src="assets/hours.js?v=horario-20261201-1" defer></script>
   <script src="assets/notices-data.js?v=avisos-20261201-1" defer></script>
   <script src="assets/notices.js?v=avisos-20261022-1" defer></script>
   <script src="assets/service-messages.js?v=ventana-20261006-1" defer></script>
-  <script src="assets/main.js?v=titulos-20261111-2" defer></script>
+  <script src="assets/main.js?v=agenda-hora-libre-20261221-1" defer></script>
 
   <!-- Estadísticas de visitas de Vercel (Web Analytics): sin cookies. Ver README. -->
   <script>
@@ -961,9 +961,33 @@
                   <span class="booking-picker-label" id="bookingDatesLabel">Fecha</span>
                   <div class="booking-dates" id="bookingDates" role="group" aria-labelledby="bookingDatesLabel"></div>
                 </div>
+                <!--
+                  La hora se elige con una ruedita que muestra solo las horas
+                  libres: en la compu, con las flechas o la rueda del mouse;
+                  en el celular, deslizando. La hora del centro es la elegida.
+                -->
                 <fieldset class="booking-slots" aria-describedby="bookingSlotError">
-                  <legend>Horario</legend>
-                  <div id="bookingSlots"></div>
+                  <legend id="bookingTimeLabel">Horario</legend>
+                  <div class="booking-time">
+                    <div class="booking-wheel-box">
+                      <button class="booking-wheel-arrow" id="bookingTimeUp" type="button" aria-label="Hora anterior" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+                      </button>
+                      <div class="booking-wheel">
+                        <ul class="booking-wheel-list" id="bookingWheel" role="listbox" tabindex="0" aria-labelledby="bookingTimeLabel"></ul>
+                      </div>
+                      <button class="booking-wheel-arrow" id="bookingTimeDown" type="button" aria-label="Hora siguiente" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                      </button>
+                    </div>
+                    <div class="booking-time-text">
+                      <p class="booking-choice" id="bookingChoice"></p>
+                      <p class="booking-time-help">
+                        <span class="booking-help-mouse">Usá las flechas o la rueda del mouse para cambiar la hora.</span>
+                        <span class="booking-help-touch">Deslizá hacia arriba o hacia abajo para cambiar la hora.</span>
+                      </p>
+                    </div>
+                  </div>
                 </fieldset>
                 <p class="booking-field-error" id="bookingSlotError" hidden></p>
               </div>

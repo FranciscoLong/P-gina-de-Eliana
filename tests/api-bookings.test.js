@@ -6,8 +6,8 @@ const { bookableDays, readRules } = require("../api/_lib/booking");
 
 /*
   Reloj congelado: un lunes a las 8:00 de Montevideo, antes de que abra la
-  agenda. Con 24 horas de anticipación el primer día con turnos es el martes,
-  entero desde las 9:00. Así las pruebas y los handlers ven siempre la misma
+  agenda. Como se agenda desde el día siguiente, el primer día con turnos es
+  el martes, entero desde las 9:00. Así las pruebas y los handlers ven siempre la misma
   hora: con el reloj real fallaban según el momento en que se corrían.
 */
 const MONDAY_8AM = Date.parse("2026-10-12T08:00:00-03:00");
@@ -78,7 +78,12 @@ globalThis.fetch = async (url, init = {}) => {
   if (init.method === "POST") {
     const event = JSON.parse(init.body);
     if (network.events.has(event.id)) return jsonResponse(409, { error: { errors: [{ reason: "duplicate" }] } });
-    const created = { ...event, status: "confirmed", htmlLink: "https://calendar.google.com/event?eid=x" };
+    const created = {
+      ...event,
+      status: "confirmed",
+      created: new Date().toISOString(),
+      htmlLink: "https://calendar.google.com/event?eid=x"
+    };
     network.events.set(event.id, created);
     return jsonResponse(200, created);
   }
@@ -161,16 +166,30 @@ test("si falta una credencial la agenda queda apagada aunque el interruptor est�
   assert.equal((await call(availability)).status, 503);
 });
 
-test("la disponibilidad marca ocupados sin revelar qué los ocupa", async () => {
+test("la disponibilidad trae solo las horas libres, con el margen, sin revelar qué las ocupa", async () => {
+  // Un turno de 9:00 a 9:45 el primer día: lo siguiente es 9:55.
   const slot = firstSlot();
   network.busy = [{ start: slot.start, end: slot.end }];
   const response = await call(availability);
   assert.equal(response.status, 200);
   assert.equal(response.headers["cache-control"], "public, max-age=0, s-maxage=10");
-  const first = response.body.days[0].slots[0];
-  assert.deepEqual(Object.keys(first).sort(), ["end", "start", "status"]);
-  assert.equal(first.status, "unavailable");
-  assert.equal(response.body.days[0].slots[1].status, "available");
+  assert.equal(response.body.utcOffset, "-03:00");
+  const [first, second] = response.body.days;
+  assert.deepEqual(Object.keys(first).sort(), ["date", "times"]);
+  assert.deepEqual(first.times.slice(0, 3), ["09:55", "10:00", "10:05"]);
+  assert.equal(first.times.at(-1), "18:15");
+  // El día siguiente no se toca.
+  assert.deepEqual(second.times.slice(0, 2), ["09:00", "09:05"]);
+  assert.equal(JSON.stringify(response.body).includes("busy"), false);
+});
+
+test("una hora libre en la lista se puede agendar con la hora que devuelve", async () => {
+  const day = (await call(availability)).body.days[0];
+  const start = `${day.date}T${day.times[8]}:00-03:00`;
+  const response = await call(bookings, { method: "POST", body: bookingBody({ start }) });
+  assert.equal(response.status, 201);
+  assert.equal(response.body.start, start);
+  assert.equal(day.times[8], "09:40");
 });
 
 test("los errores de disponibilidad no quedan guardados en la CDN", async () => {
@@ -247,7 +266,7 @@ test("datos inválidos responden 400 con el detalle por campo y sin tocar la red
 });
 
 test("una anticipación mal configurada apaga las reservas", async () => {
-  process.env.BOOKING_MIN_NOTICE_HOURS = "dos días";
+  process.env.BOOKING_MIN_NOTICE_DAYS = "dos días";
   assert.equal((await call(bookings, { method: "POST", body: bookingBody() })).status, 503);
   assert.equal((await call(availability)).status, 503);
 });
@@ -265,7 +284,7 @@ test("un día marcado con un evento de todo el día aparece entero como no dispo
   }];
   const response = await call(availability);
   const day = response.body.days.find((entry) => entry.date === date);
-  assert.ok(day.slots.every((slot) => slot.status === "unavailable"));
+  assert.deepEqual(day.times, []);
   assert.equal((await call(bookings, { method: "POST", body: bookingBody() })).status, 409);
 });
 
