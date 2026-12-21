@@ -1587,7 +1587,6 @@ body.modal-open {
   color: var(--green-900);
 }
 
-.booking-picked:empty,
 .booking-status:empty,
 .booking-missing:empty {
   display: none;
@@ -1597,6 +1596,17 @@ body.modal-open {
   color: var(--gray-700);
   font-size: var(--fs-small);
   line-height: 1.45;
+}
+
+/* La hora elegida arriba del botón va solo en el celular: en la compu ya se lee al lado de la ruedita. */
+.booking-picked {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .booking-picked:not(:empty) {
+    display: block;
+  }
 }
 
 .booking-status.is-error {

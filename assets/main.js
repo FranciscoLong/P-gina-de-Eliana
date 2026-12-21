@@ -752,9 +752,9 @@ function renderWheel() {
 }
 
 /*
-  La hora elegida se lee junto a la ruedita y también arriba de "Confirmar
-  turno": en el celular la ruedita puede moverse sin querer al deslizar el
-  formulario, y así se ve antes de confirmar.
+  La hora elegida se lee junto a la ruedita y, en el celular, también arriba
+  de "Confirmar turno": ahí la ruedita puede moverse sin querer al deslizar
+  el formulario, y así se ve antes de confirmar.
 */
 function showChoice(text) {
   bookingChoice.textContent = text;
