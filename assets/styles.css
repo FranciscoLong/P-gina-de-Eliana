@@ -1655,9 +1655,14 @@ body.modal-open {
   line-height: 1.45;
 }
 
-/* La hora elegida arriba del botón va solo en el celular: en la compu ya se lee al lado de la ruedita. */
+/*
+  La hora elegida arriba del botón va solo en el celular: en la compu ya se
+  lee al lado de la ruedita. En semibold (Inter 600, cargada en index.html):
+  en el celular es el único lugar donde se lee.
+*/
 .booking-picked {
   display: none;
+  font-weight: 600;
 }
 
 @media (max-width: 599px) {

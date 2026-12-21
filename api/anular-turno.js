@@ -19,7 +19,7 @@ const { createCalendarClient } = require("./_lib/google-calendar");
 const { NO_STORE, bookingEnabled, calendarIds, originAllowed } = require("./_security");
 
 const calendar = createCalendarClient();
-const FONTS_URL = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&amp;family=Handlee&amp;family=Inter:wght@400;700&amp;display=swap";
+const FONTS_URL = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&amp;family=Handlee&amp;family=Inter:wght@400;600;700&amp;display=swap";
 
 const ERRORS = {
   invalid: {
@@ -57,7 +57,7 @@ function page(res, status, title, body) {
   <title>${escapeHtml(title)} | Eliana Isbarbo Gfeller</title>
   <link rel="icon" href="/assets/favicon.png" type="image/png">
   <link href="${FONTS_URL}" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/styles.css?v=validacion-20261221-3">
+  <link rel="stylesheet" href="/assets/styles.css?v=validacion-20261221-4">
   <style>
     .cancel-page { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--gray-100); }
     .cancel-card { width: min(100%, 520px); border-radius: var(--radius); background: var(--white); box-shadow: var(--shadow); }
