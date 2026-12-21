@@ -1132,7 +1132,11 @@ body.modal-open {
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 14px;
-  padding-right: 6px;
+  /*
+    El aire de abajo va adentro de lo que se desplaza: así el contenido llega
+    hasta la línea del pie y no queda una franja vacía que corta las tarjetas.
+  */
+  padding: 0 6px 14px 0;
   overflow: auto;
 }
 
@@ -1560,7 +1564,6 @@ body.modal-open {
   flex: 0 0 auto;
   display: grid;
   gap: 10px;
-  margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--gray-200);
 }
