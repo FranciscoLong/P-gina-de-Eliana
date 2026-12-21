@@ -1558,9 +1558,10 @@ body.modal-open {
 }
 
 /*
-  En el celular la ruedita va angosta y centrada, un poco más alta, y los
-  textos van abajo. Los costados libres sirven para deslizar el formulario
-  sin cambiar la hora.
+  En el celular la ruedita va angosta y centrada, un poco más alta, con la
+  ayuda arriba. Los costados libres sirven para deslizar el formulario sin
+  cambiar la hora. "Elegiste el …" no va acá sino arriba de "Confirmar
+  turno" (.booking-picked): repetido quedaba mal.
 */
 @media (max-width: 599px) {
   .booking-time {
@@ -1584,6 +1585,10 @@ body.modal-open {
 
   .booking-time-help {
     order: -1;
+  }
+
+  .booking-choice {
+    display: none;
   }
 }
 

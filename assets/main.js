@@ -766,9 +766,10 @@ function renderWheel() {
 }
 
 /*
-  La hora elegida se lee junto a la ruedita y, en el celular, también arriba
-  de "Confirmar turno": ahí la ruedita puede moverse sin querer al deslizar
-  el formulario, y así se ve antes de confirmar.
+  La hora elegida: en la compu se lee al lado de la ruedita (bookingChoice);
+  en el celular, arriba de "Confirmar turno" (bookingPicked), porque ahí la
+  ruedita puede moverse sin querer al deslizar el formulario. Cuál se ve lo
+  decide styles.css.
 */
 function showChoice(text) {
   bookingChoice.textContent = text;
