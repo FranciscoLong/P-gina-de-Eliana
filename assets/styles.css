@@ -1149,16 +1149,9 @@ body.modal-open {
 }
 
 .booking-form label {
-  display: grid;
-  gap: 6px;
   color: var(--green-950);
   font-size: var(--fs-small);
   font-weight: 700;
-}
-
-/* Las etiquetas de un campo son solo texto: así el asterisco queda en la misma línea. */
-.booking-form label[for] {
-  display: block;
 }
 
 /*
@@ -1590,6 +1583,10 @@ body.modal-open {
   .booking-choice {
     display: none;
   }
+
+  .booking-picked:not(:empty) {
+    display: block;
+  }
 }
 
 .booking-contact-fields {
@@ -1656,19 +1653,12 @@ body.modal-open {
 }
 
 /*
-  La hora elegida arriba del botón va solo en el celular: en la compu ya se
-  lee al lado de la ruedita. En semibold (Inter 600, cargada en index.html):
-  en el celular es el único lugar donde se lee.
+  La hora elegida arriba del botón va solo en el celular (se muestra junto
+  con la ruedita, en su @media). En semibold: Inter 600, cargada en index.html.
 */
 .booking-picked {
   display: none;
   font-weight: 600;
-}
-
-@media (max-width: 599px) {
-  .booking-picked:not(:empty) {
-    display: block;
-  }
 }
 
 .booking-status.is-error {

@@ -42,11 +42,7 @@ const HORIZON_DAYS = 45;
   siguiente; withGap dice si entre turno y turno queda BOOKING_GAP_MINUTES.
 */
 const { SITE_HOURS } = require("../../assets/hours.js");
-/*
-  Las reglas y los avisos de nombre, correo y teléfono están en
-  assets/fields.js, el mismo archivo que usa la página: así la página y el
-  servidor revisan lo mismo. Las pruebas lo cargan, igual que hours.js.
-*/
+// Nombre, correo y teléfono: las mismas reglas y avisos que la página.
 const SiteFields = require("../../assets/fields.js");
 
 // Copia congelada a fondo: lo que alguien cambie en SITE_HOURS en ejecución no toca la agenda.
@@ -262,12 +258,7 @@ function validateBooking(input, now, rules) {
 
   if (!SERVICES.includes(service)) errors.service = "Elegí el motivo de la consulta.";
   if (!slot) errors.start = "Ese horario ya no se puede agendar. Elegí otro.";
-  const nameProblem = SiteFields.checkName(name);
-  const emailProblem = SiteFields.checkEmail(email);
-  const phoneProblem = SiteFields.checkPhone(phone);
-  if (nameProblem) errors.name = nameProblem.message;
-  if (emailProblem) errors.email = emailProblem.message;
-  if (phoneProblem) errors.phone = phoneProblem.message;
+  Object.assign(errors, SiteFields.fieldErrors({ name, email, phone }));
   if (!details) errors.details = "Contanos brevemente qué necesitás consultar.";
   else if (details.length > LIMITS.details) {
     errors.details = `La explicación no puede superar los ${LIMITS.details} caracteres.`;

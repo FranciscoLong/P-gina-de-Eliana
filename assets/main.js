@@ -4,7 +4,7 @@ const DEFAULT_SERVICE = "Consulta notarial";
 const TIME_ZONE = "America/Montevideo";
 const { buildBookingDetails, buildWhatsAppMessage } = window.ServiceMessages;
 // Reglas y avisos de nombre, correo y teléfono: los mismos que usa el servidor (assets/fields.js).
-const { MESSAGES: FIELD_MESSAGES, checkEmail, checkName, checkPhone, suggestEmail } = window.SiteFields;
+const { EMAIL_NO_DOMAIN, checkEmail, checkName, checkPhone, fieldErrors, suggestEmail } = window.SiteFields;
 
 const menuButton = document.getElementById("menuButton");
 const navLinks = document.getElementById("navLinks");
@@ -491,21 +491,24 @@ function resetAttempt() {
   persona los cambie. Vale para la agenda y la consulta.
 */
 const rejectedEmails = new Set();
+const emailKey = (value) => value.trim().toLowerCase();
 
 function emailProblem(value) {
-  const problem = checkEmail(value);
-  if (problem) return problem;
-  return rejectedEmails.has(value.trim().toLowerCase())
-    ? { message: FIELD_MESSAGES.emailNoDomain, summary: "un correo válido", malformed: true }
-    : null;
+  return checkEmail(value) || (rejectedEmails.has(emailKey(value)) ? EMAIL_NO_DOMAIN : null);
 }
 
-// Si el servidor dijo que el correo no existe, se marca en el campo y se vuelve a él.
-function markRejectedEmail(data, email) {
-  if (data?.fields?.email !== FIELD_MESSAGES.emailNoDomain) {
+/*
+  Si el servidor dijo que el correo no existe, el aviso va en el campo (no
+  abajo) y el foco vuelve a él. false si el 400 fue por otra cosa.
+*/
+function showRejectedEmail(data, email, form, setStatus, refresh) {
+  if (data?.fields?.email !== EMAIL_NO_DOMAIN.message) {
     return false;
   }
-  rejectedEmails.add(email.trim().toLowerCase());
+  rejectedEmails.add(emailKey(email));
+  setStatus("");
+  refresh();
+  form.elements.email.focus();
   return true;
 }
 
@@ -540,13 +543,12 @@ function bookingProblems() {
   if (!bookingService.disabled && !bookingService.value) {
     add("service", "el motivo", "Elegí el motivo de la consulta.");
   }
-  const fieldChecks = [
+  [
     ["name", checkName(fields.name.value)],
     ["phone", checkPhone(fields.phone.value)],
     ["email", emailProblem(fields.email.value)]
-  ];
-  fieldChecks.forEach(([key, problem]) => {
-    if (problem) add(key, problem.summary, problem.message, problem.malformed);
+  ].forEach(([key, problem]) => {
+    if (problem) problems.push({ key, ...problem });
   });
   if (!fields.details.value.trim()) {
     add("details", "la consulta", "Contanos brevemente qué necesitás consultar.");
@@ -1051,10 +1053,7 @@ bookingForm.addEventListener("submit", async (event) => {
   }
 
   if (response?.status === 400) {
-    if (markRejectedEmail(data, payload.email)) {
-      setBookingStatus("");
-      refreshBookingForm();
-      bookingForm.elements.email.focus();
+    if (showRejectedEmail(data, payload.email, bookingForm, setBookingStatus, refreshBookingForm)) {
       return;
     }
     setBookingStatus(Object.values(data?.fields || {})[0] || "Revisá los datos ingresados.", { error: true });
@@ -1113,10 +1112,8 @@ function updateConsultaCounter() {
 
 function consultaProblems() {
   const fields = consultaForm.elements;
-  const problems = {};
-  const name = checkName(fields.name.value);
+  const problems = fieldErrors({ name: fields.name.value });
   const email = emailProblem(fields.email.value);
-  if (name) problems.name = name.message;
   if (email) problems.email = email.message;
   if (!fields.message.value.trim()) problems.message = "Escribí tu consulta.";
   if (!fields.consent.checked) problems.consent = "Marcá la casilla para poder enviar la consulta.";
@@ -1232,10 +1229,7 @@ consultaForm.addEventListener("submit", async (event) => {
     return;
   }
   if (response?.status === 400) {
-    if (markRejectedEmail(data, payload.email)) {
-      setConsultaStatus("");
-      refreshConsultaForm();
-      consultaForm.elements.email.focus();
+    if (showRejectedEmail(data, payload.email, consultaForm, setConsultaStatus, refreshConsultaForm)) {
       return;
     }
     setConsultaStatus(Object.values(data?.fields || {})[0] || "Revisá los datos ingresados.", { error: true });
@@ -1263,15 +1257,19 @@ function attachEmailSuggestion(input) {
   input.setAttribute("aria-describedby", `${input.getAttribute("aria-describedby") || ""} ${box.id}`.trim());
 
   let current = null;
+  const clear = () => {
+    current = null;
+    box.replaceChildren();
+  };
   const render = () => {
     const suggestion = suggestEmail(input.value);
     // Sin cambios no se rearma: tocar "Sí, corregir" saca el foco del campo y no debe reemplazar el botón.
     if (suggestion === current) return;
-    current = suggestion;
     if (!suggestion) {
-      box.replaceChildren();
+      clear();
       return;
     }
+    current = suggestion;
     const strong = document.createElement("strong");
     strong.textContent = suggestion;
     const fix = document.createElement("button");
@@ -1280,8 +1278,7 @@ function attachEmailSuggestion(input) {
     fix.textContent = "Sí, corregir";
     fix.addEventListener("click", () => {
       input.value = suggestion;
-      current = null;
-      box.replaceChildren();
+      clear();
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.focus();
     });
@@ -1292,10 +1289,7 @@ function attachEmailSuggestion(input) {
   input.addEventListener("input", () => {
     if (current) render();
   });
-  input.form.addEventListener("reset", () => {
-    current = null;
-    box.replaceChildren();
-  });
+  input.form.addEventListener("reset", clear);
 }
 
 attachEmailSuggestion(bookingForm.elements.email);

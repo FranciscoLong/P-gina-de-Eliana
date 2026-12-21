@@ -14,8 +14,7 @@ const { gapMinutesFor, readRules, validateBooking } = require("./_lib/booking");
 const { createCalendarClient } = require("./_lib/google-calendar");
 const { SlotTakenError, cancelToken, reserveSlot } = require("./_lib/reservations");
 const { clientConfirmation, officeNotification, sendEmail } = require("./_lib/booking-emails");
-const { emailDomainMissing } = require("./_lib/email-domain");
-const { MESSAGES } = require("../assets/fields.js");
+const { emailDomainErrors } = require("./_lib/email-domain");
 const {
   UNAVAILABLE_MESSAGE,
   bookingEnabled,
@@ -108,8 +107,9 @@ module.exports = async (req, res) => {
 
   const booking = checked.value;
   // Recién después de Turnstile: solo una persona hace que el servidor consulte el DNS.
-  if (await emailDomainMissing(booking.email)) {
-    return send(res, 400, { error: "Revisá los datos ingresados.", fields: { email: MESSAGES.emailNoDomain } });
+  const domainErrors = await emailDomainErrors(booking.email);
+  if (domainErrors) {
+    return send(res, 400, { error: "Revisá los datos ingresados.", fields: domainErrors });
   }
 
   let reservation;

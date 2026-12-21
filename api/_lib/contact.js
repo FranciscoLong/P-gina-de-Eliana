@@ -13,7 +13,7 @@
 
 const { DEFAULT_SERVICE, SERVICES, cleanText } = require("./booking");
 const { officeInbox } = require("./booking-emails");
-// Nombre y correo se revisan con las mismas reglas que la agenda y la página.
+// Nombre y correo: las mismas reglas y avisos que la agenda y la página.
 const SiteFields = require("../../assets/fields.js");
 
 const CONTACT_LIMITS = Object.freeze({ name: SiteFields.LIMITS.name, email: SiteFields.LIMITS.email, message: 2000 });
@@ -29,10 +29,7 @@ function validateContact(input) {
 
   // El trámite es opcional: vacío vale; si viene, tiene que ser uno de la lista.
   if (service && !SERVICES.includes(service)) errors.service = "Elegí un trámite de la lista.";
-  const nameProblem = SiteFields.checkName(name);
-  const emailProblem = SiteFields.checkEmail(email);
-  if (nameProblem) errors.name = nameProblem.message;
-  if (emailProblem) errors.email = emailProblem.message;
+  Object.assign(errors, SiteFields.fieldErrors({ name, email }));
   if (!message) errors.message = "Escribí tu consulta.";
   else if (message.length > CONTACT_LIMITS.message) {
     errors.message = `La consulta no puede superar los ${CONTACT_LIMITS.message} caracteres.`;

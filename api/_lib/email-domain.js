@@ -12,6 +12,7 @@
 
 const dns = require("node:dns");
 const { domainToASCII } = require("node:url");
+const { EMAIL_NO_DOMAIN, parseEmail } = require("../../assets/fields.js");
 
 const TIMEOUT_MS = 3000;
 // Las pruebas reemplazan estas funciones para no salir a internet.
@@ -55,18 +56,20 @@ async function domainReceivesMail(domain) {
 
 // true solo si se sabe que el dominio del correo no recibe correo.
 async function emailDomainMissing(email, { timeoutMs = TIMEOUT_MS } = {}) {
-  const domain = String(email || "").split("@")[1];
   let timer;
   const timeout = new Promise((resolve) => {
     timer = setTimeout(() => resolve(null), timeoutMs);
   });
   try {
-    return (await Promise.race([domainReceivesMail(domain), timeout])) === false;
-  } catch (_error) {
-    return false;
+    return (await Promise.race([domainReceivesMail(parseEmail(email)?.domain), timeout])) === false;
   } finally {
     clearTimeout(timer);
   }
 }
 
-module.exports = { domainReceivesMail, emailDomainMissing, resolver };
+// Los avisos por campo para responder 400, como los de la validación, o null si el correo puede recibir.
+async function emailDomainErrors(email) {
+  return (await emailDomainMissing(email)) ? { email: EMAIL_NO_DOMAIN.message } : null;
+}
+
+module.exports = { domainReceivesMail, emailDomainErrors, emailDomainMissing, resolver };

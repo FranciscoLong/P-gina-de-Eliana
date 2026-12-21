@@ -119,7 +119,8 @@ encuentren. Las consultas por correo llegan por un formulario:
 Las reglas y los avisos están en un solo archivo, `assets/fields.js`, que usan
 los dos formularios (agenda y consulta) en la página y en el servidor. Si se
 cambia una regla o un aviso, se cambia ahí y se renueva su `?v=` en
-`index.html`.
+`index.html`. Los largos máximos (`LIMITS`) también van como `maxlength` en
+`index.html`; una prueba avisa si no coinciden.
 
 - **Nombre:** al menos dos letras.
 - **Correo:** es permisivo con lo que va antes de la @ (acepta `_`, `-`, `/`,

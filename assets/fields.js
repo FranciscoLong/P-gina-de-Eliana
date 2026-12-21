@@ -54,23 +54,22 @@
   const DOMAIN_LABEL = /^[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?$/u;
   const TOP_LEVEL = /^(?:\p{L}{2,63}|xn--[a-z0-9-]{1,59})$/iu;
 
-  function emailParts(value) {
-    const parts = String(value || "").trim().split("@");
-    return parts.length === 2 ? { local: parts[0], domain: parts[1] } : null;
-  }
-
-  function isEmail(value) {
+  // Las dos partes de un correo bien escrito, { local, domain }, o null.
+  function parseEmail(value) {
     const email = String(value || "").trim();
-    const parts = emailParts(email);
-    if (!parts || email.length > LIMITS.email) return false;
-    const { local, domain } = parts;
-    if (!local || local.length > 64 || LOCAL_FORBIDDEN.test(local)) return false;
-    if (local.startsWith(".") || local.endsWith(".") || local.includes("..")) return false;
+    const parts = email.split("@");
+    if (parts.length !== 2 || email.length > LIMITS.email) return null;
+    const [local, domain] = parts;
+    if (!local || local.length > 64 || LOCAL_FORBIDDEN.test(local)) return null;
+    if (local.startsWith(".") || local.endsWith(".") || local.includes("..")) return null;
     const labels = domain.split(".");
-    return labels.length >= 2
+    const valid = labels.length >= 2
       && labels.every((label) => DOMAIN_LABEL.test(label))
       && TOP_LEVEL.test(labels[labels.length - 1]);
+    return valid ? { local, domain } : null;
   }
+
+  const isEmail = (value) => parseEmail(value) !== null;
 
   function checkEmail(value) {
     if (!String(value || "").trim()) return problem(MESSAGES.emailMissing, "el correo");
@@ -88,7 +87,7 @@
   // Correos reales que se parecen a los de arriba: nunca se corrigen.
   const KNOWN_NAMES = new Set(["mail", "email", "ymail", "gmx", "googlemail", "live", "aol", "me", "msn", "proton", "protonmail"]);
   const COM_TYPOS = new Set(["con", "cmo", "ocm", "vom", "xom", "cpm", "comm", "coom", "cm", "om"]);
-  const ASCII_ONLY = new Set(["gmail", "hotmail", "outlook", "yahoo", "icloud", "live"]);
+  const ASCII_ONLY = new Set([...PROVIDERS, "live"]);
 
   // Cuántas letras hay que cambiar, agregar, sacar o dar vuelta para pasar de una palabra a otra.
   function distance(a, b) {
@@ -113,8 +112,9 @@
   }
 
   function suggestEmail(value) {
-    if (!isEmail(value)) return null;
-    const { local, domain } = emailParts(value);
+    const parts = parseEmail(value);
+    if (!parts) return null;
+    const { local, domain } = parts;
     const [name, ...rest] = domain.toLowerCase().split(".");
     const provider = closestProvider(name);
     let ending = rest.join(".");
@@ -124,7 +124,7 @@
       ? local.normalize("NFD").replace(/\p{M}/gu, "")
       : local;
     const suggestion = `${fixedLocal}@${provider}.${ending}`;
-    return suggestion.toLowerCase() === String(value).trim().toLowerCase() || !isEmail(suggestion)
+    return suggestion.toLowerCase() === `${local}@${domain}`.toLowerCase() || !isEmail(suggestion)
       ? null
       : suggestion;
   }
@@ -145,13 +145,28 @@
     return null;
   }
 
+  // Los avisos de los campos que tienen problema, por campo: fieldErrors({ name, email }) → { email: "…" }.
+  const CHECKS = { name: checkName, email: checkEmail, phone: checkPhone };
+
+  function fieldErrors(values) {
+    return Object.fromEntries(Object.entries(values)
+      .map(([key, value]) => [key, CHECKS[key](value)?.message])
+      .filter(([, message]) => message));
+  }
+
+  // El servidor lo devuelve cuando lo que va después de la @ no existe (api/_lib/email-domain.js).
+  const EMAIL_NO_DOMAIN = Object.freeze(problem(MESSAGES.emailNoDomain, "un correo válido", true));
+
   return {
+    EMAIL_NO_DOMAIN,
     LIMITS,
     MESSAGES,
     checkEmail,
     checkName,
     checkPhone,
+    fieldErrors,
     isEmail,
+    parseEmail,
     suggestEmail
   };
 });

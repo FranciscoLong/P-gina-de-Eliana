@@ -8,8 +8,7 @@
 
 const { officeContactMessage, validateContact } = require("./_lib/contact");
 const { sendEmail } = require("./_lib/booking-emails");
-const { emailDomainMissing } = require("./_lib/email-domain");
-const { MESSAGES } = require("../assets/fields.js");
+const { emailDomainErrors } = require("./_lib/email-domain");
 const {
   CONTACT_TURNSTILE_ACTION,
   CONTACT_UNAVAILABLE_MESSAGE,
@@ -48,8 +47,9 @@ module.exports = async (req, res) => {
 
   const contact = checked.value;
   // Recién después de Turnstile: solo una persona hace que el servidor consulte el DNS.
-  if (await emailDomainMissing(contact.email)) {
-    return send(res, 400, { error: "Revisá los datos ingresados.", fields: { email: MESSAGES.emailNoDomain } });
+  const domainErrors = await emailDomainErrors(contact.email);
+  if (domainErrors) {
+    return send(res, 400, { error: "Revisá los datos ingresados.", fields: domainErrors });
   }
 
   try {

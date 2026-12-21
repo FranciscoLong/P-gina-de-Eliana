@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { MESSAGES, checkEmail, checkName, checkPhone, isEmail, suggestEmail } = require("../assets/fields.js");
+const { LIMITS, MESSAGES, checkEmail, checkName, checkPhone, fieldErrors, isEmail, suggestEmail } = require("../assets/fields.js");
 const { validateBooking } = require("../api/_lib/booking");
 const { validateContact } = require("../api/_lib/contact");
 
@@ -128,6 +128,11 @@ test("el nombre pide al menos dos letras", () => {
   }
 });
 
+test("fieldErrors junta los avisos solo de los campos con problema", () => {
+  assert.deepEqual(fieldErrors({ name: "Ana", email: "ana@gmail" }), { email: MESSAGES.emailMalformed });
+  assert.deepEqual(fieldErrors({ name: "Ana", email: "ana@gmail.com", phone: "099 123 456" }), {});
+});
+
 test("el servidor usa las mismas reglas y los mismos avisos que la página", () => {
   const booking = validateBooking({ name: "..", email: "nombre@gmail..com", phone: "abc12345678" }, new Date(), {
     durationMinutes: 45, minNoticeDays: 1, gapMinutes: 10, stepMinutes: 5
@@ -139,6 +144,20 @@ test("el servidor usa las mismas reglas y los mismos avisos que la página", () 
   const contact = validateContact({ name: "12", email: "" });
   assert.equal(contact.errors.name, MESSAGES.name);
   assert.equal(contact.errors.email, MESSAGES.emailMissing);
+});
+
+test("los largos máximos de los campos en index.html son los de fields.js", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const maxlength = (id) => Number(html.match(new RegExp(`id="${id}"[^>]*maxlength="(\\d+)"`))[1]);
+  for (const [id, limit] of [
+    ["bookingName", LIMITS.name],
+    ["bookingPhone", LIMITS.phone],
+    ["bookingEmail", LIMITS.email],
+    ["consultaName", LIMITS.name],
+    ["consultaEmail", LIMITS.email]
+  ]) {
+    assert.equal(maxlength(id), limit, id);
+  }
 });
 
 test("la página carga las reglas antes que main.js", () => {
